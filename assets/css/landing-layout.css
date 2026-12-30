@@ -1,0 +1,276 @@
+/* Shared landing layout corrections. Keep the existing theme and editorial content. */
+.fahar-landing .fahar-section{min-inline-size:0;max-inline-size:100%}
+.fahar-landing .fahar-section--tile{grid-column:1/-1!important;inline-size:100%;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
+.fahar-landing .fahar-section--tile .wp-block-columns{display:flex!important;align-items:center;gap:32px;min-inline-size:0}
+.fahar-landing .fahar-section--tile .wp-block-column{min-inline-size:0;flex:1 1 0}
+.fahar-landing .fahar-section--tile .wp-block-image img{max-block-size:380px;inline-size:100%;object-fit:contain;background:none}
+.fahar-landing .fahar-section:is(.fahar-section--cards,.fahar-section--bento) .wp-block-group.fahar-grid.is-layout-grid{grid-template-columns:repeat(var(--fahar-grid-columns,4),minmax(0,1fr))!important;grid-auto-rows:auto!important;grid-auto-flow:row!important;gap:24px!important;align-items:stretch}
+.fahar-landing :is(.fahar-section--cards,.fahar-section--bento) .fahar-grid>*{grid-column:auto!important;grid-row:auto!important;min-inline-size:0;height:auto;max-inline-size:100%}
+.fahar-landing :is(.fahar-section--cards,.fahar-section--bento) .fahar-grid>:is(.fahar-feature,.is-style-fahar-card){position:relative;display:flex;flex-direction:column;justify-content:flex-start;gap:16px;padding:20px 0!important;isolation:auto;overflow:visible;border:0!important;border-block-start:1px solid var(--fahar-color-border)!important;border-radius:0!important;background:none!important;box-shadow:none!important;transform:none!important}
+.fahar-landing :is(.fahar-section--cards,.fahar-section--bento) .fahar-grid>:is(.fahar-feature,.is-style-fahar-card)::before,.fahar-landing :is(.fahar-section--cards,.fahar-section--bento) .fahar-grid>:is(.fahar-feature,.is-style-fahar-card)::after{display:none!important}
+.fahar-landing .fahar-section--bento .fahar-feature>.wp-block-image{position:relative!important;inset:auto;z-index:auto;inline-size:100%;block-size:auto;aspect-ratio:16/10;margin:0!important;border-radius:16px;overflow:hidden;background:none!important}
+.fahar-landing .fahar-section--bento .fahar-feature .wp-block-image img{inline-size:100%;block-size:100%;max-inline-size:100%;object-fit:contain!important;transform:none!important;border-radius:16px;background:none!important}
+.fahar-landing .fahar-section--bento .fahar-feature>.wp-block-image::before,.fahar-landing .fahar-section--bento .fahar-feature>.wp-block-image::after,.fahar-landing .fahar-section--bento .fahar-feature h3::after{display:none!important}
+.fahar-landing :is(.fahar-section--cards,.fahar-section--bento) :is(h3,.fahar-eyebrow){font-size:clamp(18px,1.4vw,22px)!important;line-height:1.65!important;text-shadow:none}
+.fahar-landing :is(.fahar-section--cards,.fahar-section--bento) .wp-block-image:has(img[src*=".svg"]),.fahar-landing .fahar-grid .fahar-icon{position:relative!important;inset:auto;inline-size:48px!important;block-size:48px!important;aspect-ratio:1!important;max-inline-size:48px!important;margin:0!important;background:none!important}
+.fahar-landing .fahar-grid img[src*=".svg"],.fahar-landing .fahar-icon img{inline-size:48px!important;block-size:48px!important;max-inline-size:48px!important;max-block-size:48px!important;object-fit:contain!important;transform:none!important;background:none!important}
+.fahar-landing .fahar-section:has(.fahar-folders){grid-column:1/-1!important;min-inline-size:0}
+.fahar-landing .fahar-section--intro:has(.fahar-folders){inline-size:100%;max-inline-size:100%;margin-inline:0;padding-inline:0;background:none}
+.fahar-landing .fahar-section--intro:has(.fahar-folders)>.fl-intro-bg{display:none}
+.fahar-landing .fahar-folder-grid .gf-sheet img{max-inline-size:none}
+.fahar-landing .wp-block-column{min-inline-size:0}
+.fahar-landing .fahar-grid>.is-style-fahar-card{padding:20px 0!important;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;transform:none!important}
+.fahar-landing .fahar-grid>.is-style-fahar-card::before,.fahar-landing .fahar-grid>.is-style-fahar-card::after{display:none!important}
+@media(max-width:1023px){.fahar-landing .fahar-section:is(.fahar-section--cards,.fahar-section--bento) .wp-block-group.fahar-grid.is-layout-grid{grid-template-columns:repeat(var(--fahar-grid-tablet-columns,2),minmax(0,1fr))!important}}
+@media(max-width:767px){.fahar-landing .fahar-section--tile .wp-block-columns{flex-direction:column;align-items:stretch;gap:24px}.fahar-landing .fahar-section--tile .wp-block-column{flex-basis:auto}.fahar-landing .fahar-section--tile .wp-block-image img{max-block-size:280px}}
+@media(max-width:539px){.fahar-landing .fahar-section:is(.fahar-section--cards,.fahar-section--bento) .wp-block-group.fahar-grid.is-layout-grid{grid-template-columns:minmax(0,1fr)!important;gap:24px!important}.fahar-landing .fahar-section--intro .fahar-grid.is-layout-grid:has(.logo-box){grid-template-columns:repeat(var(--fahar-grid-tablet-columns,2),minmax(0,1fr))!important}}
+
+.fahar-is-landing {
+	--landing-rule: var(--fahar-color-border-strong);
+}
+
+.fahar-is-landing.fahar-family-video .fahar-landing {
+	--fahar-family-accent: #b7cee7;
+	--fahar-family-accent-hover: #e4eef9;
+	--fahar-family-accent-active: #a3bfdc;
+	--fahar-family-accent-contrast: #101c29;
+	--fahar-color-accent: var(--fahar-family-accent);
+	--fahar-color-accent-hover: var(--fahar-family-accent-hover);
+	--fahar-color-accent-active: var(--fahar-family-accent-active);
+	--fahar-color-accent-contrast: var(--fahar-family-accent-contrast);
+	--fahar-color-accent-tint: rgb(183 206 231 / 11%);
+	--fahar-color-accent-line: rgb(183 206 231 / 35%);
+	--fahar-color-accent-glass: rgb(183 206 231 / 20%);
+	--fahar-color-button-text: var(--fahar-family-accent-contrast);
+	--fahar-color-button-hover: var(--fahar-family-accent-hover);
+	--fahar-color-button-hover-text: var(--fahar-family-accent-contrast);
+	--fahar-color-button-active: var(--fahar-family-accent-active);
+	--fahar-color-button-active-text: var(--fahar-family-accent-contrast);
+	--fahar-color-button-selected: var(--fahar-family-accent);
+	--fahar-color-accent-foreground: var(--fahar-family-accent-contrast);
+}
+
+.fahar-is-landing .fahar-landing {
+	--fl-gap: clamp(2.75rem, 1.65rem + 3vw, 5.5rem);
+	--fl-measure: 42rem;
+	padding-block-start: calc(var(--fahar-header-height) + clamp(1rem, 3vw, 3rem));
+	overflow-wrap: anywhere;
+}
+
+.fahar-landing .fahar-landing__body {
+	grid-template-columns: minmax(0, 1fr);
+	max-inline-size: 82rem;
+}
+
+.fahar-landing .fahar-landing__body > .fahar-section--hero {
+	inline-size: 100%;
+	max-inline-size: 100%;
+	margin-inline: 0;
+	padding-inline: clamp(1.25rem, 3vw, 3rem);
+}
+
+.fahar-landing .fahar-landing__body > .fahar-section--intro {
+	inline-size: 100%;
+	max-inline-size: 100%;
+	margin-inline: 0;
+	padding: clamp(1.25rem, 3vw, 3rem);
+	border: 1px solid var(--landing-rule);
+	border-radius: 1.25rem;
+	background: var(--fahar-color-surface);
+}
+
+.fahar-landing .fahar-section--intro > .fl-intro-bg {
+	inset-inline-end: 0;
+	inset-inline-start: auto;
+	z-index: -1;
+	border-radius: inherit;
+	opacity: .2;
+}
+
+.fahar-landing .fahar-section--intro h1,
+.fahar-landing .fahar-section--hero h1 {
+	font-size: clamp(1.85rem, 1.4rem + 2.1vw, 3.35rem);
+	line-height: 1.38;
+	text-wrap: balance;
+}
+
+.fahar-landing .fahar-section > :is(h2, h3) {
+	text-wrap: pretty;
+}
+
+.fahar-landing .fahar-section > h2::before {
+	inline-size: 2rem;
+}
+
+.fahar-landing .fahar-section--note {
+	border: 1px solid var(--landing-rule);
+	border-inline-start: 3px solid var(--fl-accent);
+	border-radius: .75rem;
+	padding: clamp(1rem, 2.5vw, 2rem);
+}
+
+.fahar-landing .fahar-section:is(.fahar-section--split, .fahar-section--rows, .fahar-section--faq) {
+	border-block-start: 1px solid var(--landing-rule);
+	padding-block-start: clamp(1.5rem, 3vw, 3rem);
+}
+
+.fahar-landing .fahar-section--split .wp-block-image img {
+	box-shadow: none;
+}
+
+.fahar-landing .wp-block-table {
+	max-inline-size: 100%;
+	overflow-x: auto;
+}
+
+.fahar-landing .wp-block-details summary,
+.fahar-landing .wp-block-button__link {
+	min-block-size: 44px;
+}
+
+.fahar-landing .wp-block-details summary {
+	padding-block: .5rem;
+}
+
+.fahar-landing .fahar-section:has(> .fvs, > .wp-block-shortcode .fvs) {
+	padding-block-start: clamp(1.25rem, 2.6vw, 2.5rem);
+	border-block-start: 1px solid var(--landing-rule);
+}
+
+.fahar-landing .fvs,
+.fahar-is-landing .fvs-modal {
+	--fvs-bg: var(--fahar-color-bg);
+	--fvs-surface: var(--fahar-color-surface);
+	--fvs-text: var(--fahar-color-text);
+	--fvs-muted: var(--fahar-color-text-secondary);
+	--fvs-accent: var(--fahar-family-accent, var(--fahar-color-accent));
+	--fvs-border: var(--landing-rule);
+}
+
+.fahar-landing .fvs-search-label {
+	position: static;
+	inline-size: auto;
+	block-size: auto;
+	flex-basis: 100%;
+	font-size: .875rem;
+}
+
+.fahar-landing .fvs .fvs-search input.fvs-search-input {
+	border-color: var(--fvs-muted);
+}
+
+.fahar-landing .fvs-toolbar {
+	gap: .75rem;
+}
+
+.fahar-landing .fvs-filters {
+	padding: .25rem .25rem .6rem;
+}
+
+.fahar-landing .fvs .fvs-filters button.fvs-pill:not(.is-active) {
+	border-color: var(--fvs-muted);
+}
+
+.fahar-landing .fvs-grid {
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: clamp(.875rem, 2vw, 1.5rem);
+}
+
+.fahar-landing .fvs .fvs-grid button.fvs-card {
+	height: 100%;
+	display: flex;
+	flex-direction: column;
+}
+
+.fahar-landing .fvs-grid .fvs-thumb {
+	inline-size: 100%;
+	flex: 0 0 auto;
+}
+
+.fahar-landing .fvs-card .fvs-card-title {
+	display: block;
+	line-clamp: unset;
+}
+
+.fahar-landing .fvs-card .fvs-card-cat {
+	color: var(--fvs-muted);
+}
+
+.fahar-landing .fvs-thumb-placeholder,
+.fahar-is-landing .fvs-modal .fvs-thumb-placeholder {
+	background: var(--fvs-surface);
+}
+
+.fahar-landing .fvs-play svg,
+.fahar-is-landing .fvs-modal .fvs-play svg {
+	color: #fff;
+	background: #16191e;
+	border: 1px solid #f1f4f8;
+}
+
+.fahar-landing .fvs-cta {
+	border-inline-start: 3px solid var(--fvs-accent);
+}
+
+.fahar-is-landing .fvs-modal .fvs-modal-dialog {
+	background: var(--fvs-bg);
+	color: var(--fvs-text);
+}
+
+.fahar-is-landing .fvs-modal .fvs-modal-cta {
+	background: var(--fvs-accent);
+}
+
+.fahar-is-landing .fvs-modal .fvs-player > .fahar-player {
+	block-size: 100%;
+	border-radius: inherit;
+}
+
+.fvs .fvs-empty[hidden],
+.fvs-modal .fvs-player-frame[hidden] {
+	display: none;
+}
+
+.fahar-landing .fvs button:disabled {
+	cursor: not-allowed;
+}
+
+.fahar-is-landing .fvs-modal :is(a, button, input):focus-visible {
+	outline: 2px solid var(--fvs-accent);
+	outline-offset: 2px;
+}
+
+@media (max-width: 62rem) {
+	.fahar-landing .fvs-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@media (max-width: 38rem) {
+	.fahar-landing .fvs-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.fahar-landing .fvs-search {
+		max-inline-size: none;
+	}
+}
+
+.fahar-landing.post-81017 .fahar-section--bento .fahar-grid >
+.is-style-fahar-card:has(> figure.wp-block-image:nth-child(2)):not(:has(> :not(figure.wp-block-image))) {
+	display: contents;
+
+	> figure.wp-block-image {
+		min-inline-size: 0;
+		inline-size: 100%;
+		margin: 0;
+	}
+
+	> figure.wp-block-image img {
+		display: block;
+		inline-size: 100%;
+		max-inline-size: 100%;
+		block-size: auto;
+		object-fit: contain;
+	}
+}

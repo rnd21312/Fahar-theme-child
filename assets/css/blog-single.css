@@ -1,0 +1,1554 @@
+/**
+ * Article: a single blog post, read like a book.
+ *
+ * The page takes the «paper» tone: warm cream paper, warm near-black ink and a
+ * deeper gold that holds its contrast on the light ground. The tone is a set
+ * of token values (`body.fahar-tone-paper`), so the header, the tab bar, the
+ * footer, the liquid glass and the article all follow it without rules of
+ * their own. The colour tokens are registered below, so moving between the
+ * dark site and an article fades every colour slowly instead of switching:
+ * on a page opened directly the page settles from dark to paper (the head
+ * script in inc/blog.php), and on a page swapped in by app-shell.js both ways.
+ *
+ * The article's layout and type are the theme's own (the Page section on):
+ * Elementor's content reaches the page as plain markup (inc/article-content.php),
+ * so only the footer, an Elementor template, is remapped to the tone here.
+ */
+
+/* ==========================================================================
+   The paper tone
+   ========================================================================== */
+
+@property --fahar-color-bg { syntax: "<color>"; inherits: true; initial-value: #0a0a0b; }
+@property --fahar-color-surface { syntax: "<color>"; inherits: true; initial-value: #111214; }
+@property --fahar-color-surface-elevated { syntax: "<color>"; inherits: true; initial-value: #17181b; }
+@property --fahar-color-surface-active { syntax: "<color>"; inherits: true; initial-value: #1d1f22; }
+@property --fahar-color-text { syntax: "<color>"; inherits: true; initial-value: #f5f5f5; }
+@property --fahar-color-text-secondary { syntax: "<color>"; inherits: true; initial-value: #d2d4d7; }
+@property --fahar-color-text-muted { syntax: "<color>"; inherits: true; initial-value: #8b8e94; }
+@property --fahar-color-border { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --fahar-color-border-strong { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --fahar-color-accent { syntax: "<color>"; inherits: true; initial-value: #d6a84b; }
+@property --fahar-color-accent-hover { syntax: "<color>"; inherits: true; initial-value: #e2ba63; }
+@property --fahar-fill-1 { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --fahar-fill-2 { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --fahar-fill-3 { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --fahar-lg-tint { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --fahar-lg-tint-clear { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --fahar-lg-tint-thick { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --fahar-lg-tint-bar { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --fahar-lg-edge { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --fahar-lg-rim { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --fahar-lg-inner-top { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --fahar-logo-ink { syntax: "<number>"; inherits: true; initial-value: 0; }
+
+:root {
+	--fahar-tone-motion: 1100ms;
+	--fahar-tone-ease: cubic-bezier(0.4, 0, 0.2, 1);
+
+	transition:
+		--fahar-color-bg var(--fahar-tone-motion) var(--fahar-tone-ease),
+		--fahar-color-surface var(--fahar-tone-motion) var(--fahar-tone-ease),
+		--fahar-color-surface-elevated var(--fahar-tone-motion) var(--fahar-tone-ease),
+		--fahar-color-surface-active var(--fahar-tone-motion) var(--fahar-tone-ease),
+		--fahar-color-text var(--fahar-tone-motion) var(--fahar-tone-ease),
+		--fahar-color-text-secondary var(--fahar-tone-motion) var(--fahar-tone-ease),
+		--fahar-color-text-muted var(--fahar-tone-motion) var(--fahar-tone-ease),
+		--fahar-color-border var(--fahar-tone-motion) var(--fahar-tone-ease),
+		--fahar-color-border-strong var(--fahar-tone-motion) var(--fahar-tone-ease),
+		--fahar-color-accent var(--fahar-tone-motion) var(--fahar-tone-ease),
+		--fahar-color-accent-hover var(--fahar-tone-motion) var(--fahar-tone-ease),
+		--fahar-fill-1 var(--fahar-tone-motion) var(--fahar-tone-ease),
+		--fahar-fill-2 var(--fahar-tone-motion) var(--fahar-tone-ease),
+		--fahar-fill-3 var(--fahar-tone-motion) var(--fahar-tone-ease),
+		--fahar-lg-tint var(--fahar-tone-motion) var(--fahar-tone-ease),
+		--fahar-lg-tint-clear var(--fahar-tone-motion) var(--fahar-tone-ease),
+		--fahar-lg-tint-thick var(--fahar-tone-motion) var(--fahar-tone-ease),
+		--fahar-lg-tint-bar var(--fahar-tone-motion) var(--fahar-tone-ease),
+		--fahar-lg-edge var(--fahar-tone-motion) var(--fahar-tone-ease),
+		--fahar-lg-rim var(--fahar-tone-motion) var(--fahar-tone-ease),
+		--fahar-lg-inner-top var(--fahar-tone-motion) var(--fahar-tone-ease),
+		--fahar-logo-ink var(--fahar-tone-motion) var(--fahar-tone-ease);
+}
+
+/*
+ * Set on the root, so the aliases declared there (background, text-primary,
+ * surface-1…) follow too. `fahar-tone-arriving` holds the dark values for the
+ * first frame of a page opened directly, so the paper fades in.
+ */
+:root:not(.fahar-tone-arriving, [data-fahar-reading="night"]):has(> body.fahar-tone-paper) {
+	color-scheme: light;
+
+	--fahar-on-accent: #fffaf0;
+
+	--fahar-color-bg: #f4ecda;
+	--fahar-color-surface: #ece2cb;
+	--fahar-color-surface-elevated: #faf5e8;
+	--fahar-color-surface-active: #e5d9bd;
+	--fahar-color-surface-selected: #ddd0b2;
+	--fahar-color-text: #2a241b;
+	--fahar-color-text-secondary: #4a4032;
+	--fahar-color-text-muted: #7c6f5b;
+	--fahar-color-border: rgb(74 56 24 / 12%);
+	--fahar-color-border-strong: rgb(74 56 24 / 22%);
+	--fahar-color-accent: #8a6417;
+	--fahar-color-accent-hover: #74530f;
+	--fahar-color-accent-active: #5f440c;
+	--fahar-color-accent-tint: rgb(160 118 34 / 12%);
+	--fahar-color-accent-line: rgb(138 100 23 / 35%);
+	--fahar-color-accent-glass: rgb(196 150 60 / 22%);
+	--fahar-color-focus: #8a6417;
+	--fahar-color-scrim: rgb(244 236 218 / 80%);
+	--fahar-color-scrim-soft: rgb(60 45 20 / 22%);
+	--fahar-color-control: var(--fahar-color-surface);
+	--fahar-color-control-text: var(--fahar-color-text-secondary);
+	--fahar-color-control-hover: var(--fahar-color-surface-active);
+	--fahar-color-control-hover-text: var(--fahar-color-text);
+	--fahar-fill-1: rgb(74 56 24 / 6%);
+	--fahar-fill-2: rgb(74 56 24 / 10%);
+	--fahar-fill-3: rgb(74 56 24 / 16%);
+	--fahar-highlight: rgb(255 255 255 / 70%);
+	--fahar-highlight-soft: rgb(255 255 255 / 50%);
+	--fahar-lowlight: rgb(74 56 24 / 10%);
+	--fahar-shadow-subtle: 0 1px 3px rgb(74 56 24 / 12%);
+	--fahar-shadow-medium: 0 8px 24px rgb(74 56 24 / 12%);
+	--fahar-image-placeholder-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232a241b' stroke-opacity='0.3' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2.5'/%3E%3Ccircle cx='9' cy='9.5' r='1.75'/%3E%3Cpath d='m21 16-5-5-8.5 9'/%3E%3C/svg%3E");
+
+	/* Light glass: milky, warm, with soft brown shadows instead of black ones. */
+	--fahar-lg-tint: rgb(252 247 236 / 52%);
+	--fahar-lg-tint-clear: rgb(255 251 242 / 38%);
+	--fahar-lg-tint-thick: rgb(250 244 230 / 86%);
+	--fahar-lg-tint-bar: rgb(250 244 231 / 72%);
+	--fahar-lg-brightness: 1.04;
+	--fahar-lg-saturate: 150%;
+	--fahar-lg-sheen: rgb(255 255 255 / 34%);
+	--fahar-lg-sheen-hover: rgb(255 255 255 / 48%);
+	--fahar-lg-sheen-press: rgb(255 255 255 / 58%);
+	--fahar-lg-rim: rgb(255 255 255 / 95%);
+	--fahar-lg-rim-mid: rgb(255 255 255 / 40%);
+	--fahar-lg-rim-low: rgb(255 255 255 / 60%);
+	--fahar-lg-edge: rgb(74 56 24 / 12%);
+	--fahar-lg-inner-top: rgb(255 255 255 / 80%);
+	--fahar-lg-inner-bottom: rgb(255 255 255 / 30%);
+	--fahar-lg-inner-shade: rgb(74 56 24 / 10%);
+	--fahar-lg-glow: rgb(255 255 255 / 55%);
+	--fahar-lg-spot: rgb(176 128 36 / 12%);
+	--fahar-lg-fallback: rgb(248 242 228 / 96%);
+	--fahar-lg-shadow: 0 0.5px 1px rgb(74 56 24 / 14%), 0 4px 12px -2px rgb(74 56 24 / 10%), 0 16px 40px -12px rgb(74 56 24 / 18%);
+	--fahar-lg-shadow-thick: 0 1px 2px rgb(74 56 24 / 14%), 0 10px 24px -4px rgb(74 56 24 / 14%), 0 30px 70px -18px rgb(74 56 24 / 26%);
+	--fahar-logo-ink: 1;
+}
+
+/*
+ * Night: the dark page (the eye button in the bottom navigation, mobile-nav.js)
+ * is the site's own dark tokens, so the paper block above steps aside for it
+ * (`data-fahar-reading="night"` on the root).
+ */
+:root[data-fahar-reading="night"]:has(> body.fahar-tone-paper) {
+	--fahar-on-accent: #211706;
+}
+
+/* The Elementor kit paints the body and defines its global colours and type on it: the theme answers with its own. */
+body.fahar-tone-paper {
+	background-color: var(--fahar-color-background) !important;
+}
+
+body.fahar-tone-paper[class*="elementor-kit-"] {
+	--e-global-color-primary: var(--fahar-color-accent);
+	--e-global-color-secondary: var(--fahar-color-accent);
+	--e-global-color-text: var(--fahar-color-text);
+	--e-global-color-accent: var(--fahar-color-text-secondary);
+	--e-global-typography-primary-font-family: var(--fahar-font-primary);
+	--e-global-typography-secondary-font-family: var(--fahar-font-primary);
+	--e-global-typography-text-font-family: var(--fahar-font-primary);
+	--e-global-typography-accent-font-family: var(--fahar-font-primary);
+
+	color: var(--fahar-color-text);
+}
+
+body.fahar-tone-paper ::selection {
+	background-color: var(--fahar-color-accent);
+	color: var(--fahar-on-accent, #fffaf0);
+}
+
+/*
+ * The logo is drawn light for the dark site. On paper it turns to ink:
+ * inverted, then turned back round the colour wheel so its gold stays gold.
+ */
+.fahar-header__logo,
+.fahar-drawer .fahar-header__logo {
+	filter: invert(calc(var(--fahar-logo-ink) * 100%)) hue-rotate(calc(var(--fahar-logo-ink) * 180deg));
+}
+
+/* ==========================================================================
+   Footer on paper
+   ========================================================================== */
+
+body.fahar-tone-paper .elementor-location-footer {
+	background-color: var(--fahar-color-surface);
+	color: var(--fahar-color-text-secondary);
+}
+
+body.fahar-tone-paper .elementor-location-footer :is(.e-con, .elementor-section, .elementor-container, .elementor-column, .elementor-widget-wrap, .elementor-background-overlay) {
+	border-color: var(--fahar-color-border) !important;
+	background-color: transparent !important;
+	background-image: none !important;
+}
+
+body.fahar-tone-paper .elementor-location-footer :is(.elementor-heading-title, .elementor-widget-text-editor, .elementor-widget-text-editor :is(p, span, li, strong), .elementor-icon-list-text) {
+	color: var(--fahar-color-text-secondary) !important;
+}
+
+body.fahar-tone-paper .elementor-location-footer .elementor-heading-title {
+	color: var(--fahar-color-text) !important;
+}
+
+body.fahar-tone-paper .elementor-location-footer a:hover :is(.elementor-icon-list-text, .elementor-heading-title),
+body.fahar-tone-paper .elementor-location-footer .elementor-widget-text-editor a {
+	color: var(--fahar-color-accent) !important;
+}
+
+body.fahar-tone-paper .elementor-location-footer :is(.elementor-icon, .elementor-icon-list-icon) {
+	color: var(--fahar-color-accent) !important;
+	fill: var(--fahar-color-accent) !important;
+}
+
+body.fahar-tone-paper .elementor-location-footer :is(.elementor-icon, .elementor-icon-list-icon) svg {
+	fill: currentcolor !important;
+}
+
+body.fahar-tone-paper .elementor-location-footer .elementor-view-stacked .elementor-icon {
+	background-color: var(--fahar-fill-2) !important;
+}
+
+/* Light-on-dark SVG marks in the footer turn to ink, as the header logo does. */
+body.fahar-tone-paper .elementor-location-footer img[src$=".svg"] {
+	filter: invert(calc(var(--fahar-logo-ink) * 100%)) hue-rotate(calc(var(--fahar-logo-ink) * 180deg));
+}
+
+/* ==========================================================================
+   Page
+   ========================================================================== */
+
+/*
+ * Everything below is the theme's own: nothing here (and nothing in the
+ * article's markup) comes from Elementor, whose layout is not made for a
+ * reading column. Sizes are fluid, columns collapse in three steps, and no
+ * child may be wider than its column (min-inline-size: 0, overflow guards),
+ * so the page never scrolls sideways.
+ */
+.fahar-article-page {
+	--fahar-article-measure: 48rem;
+	--fahar-article-wide: 82rem;
+	--fahar-article-aside: 15rem;
+	--fahar-article-gap: var(--fahar-space-6);
+	--fahar-article-text: 1.0625rem;
+	--fahar-article-sticky: calc(var(--fahar-header-bar, 4rem) + var(--fahar-space-5));
+
+	position: relative;
+	padding-block: var(--fahar-space-5) var(--fahar-space-8);
+	padding-inline: var(--fahar-page-padding-inline-mobile);
+	overflow-x: clip;
+	color: var(--fahar-color-text);
+}
+
+@media (min-width: 48rem) {
+	.fahar-article-page {
+		--fahar-article-text: 1.125rem;
+
+		padding-block: var(--fahar-space-7) 6rem;
+		padding-inline: var(--fahar-page-padding-inline);
+	}
+}
+
+@media (min-width: 90rem) {
+	.fahar-article-page {
+		--fahar-article-text: 1.1875rem;
+	}
+}
+
+.fahar-article-page :where(*) {
+	min-inline-size: 0;
+}
+
+.fahar-article-page :is(img, video, svg, canvas, iframe) {
+	max-inline-size: 100%;
+}
+
+.fahar-article {
+	max-inline-size: var(--fahar-article-wide);
+	margin-inline: auto;
+}
+
+/* Reading progress: a gold line along the top edge, drawn from scroll (blog-single.js). */
+.fahar-read-progress {
+	position: fixed;
+	inset-block-start: 0;
+	inset-inline: 0;
+	z-index: calc(var(--fahar-z-header) + 1);
+	block-size: 3px;
+	background: linear-gradient(90deg, var(--fahar-color-accent), var(--fahar-color-accent-hover));
+	pointer-events: none;
+	scale: var(--fahar-read-progress, 0) 1;
+	transform-origin: right center;
+}
+
+html:dir(ltr) .fahar-read-progress {
+	transform-origin: left center;
+}
+
+/* ==========================================================================
+   Head: crumbs, title, excerpt, byline, categories
+   ========================================================================== */
+
+.fahar-article__head {
+	display: grid;
+	justify-items: start;
+	gap: var(--fahar-space-4);
+	max-inline-size: 56rem;
+	margin-inline: auto;
+	margin-block-end: var(--fahar-space-6);
+}
+
+@media (min-width: 64rem) {
+	.fahar-article__head {
+		margin-block-end: var(--fahar-space-7);
+	}
+}
+
+.fahar-crumbs ol {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--fahar-space-1) var(--fahar-space-2);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: var(--fahar-text-meta);
+}
+
+.fahar-crumbs li {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--fahar-space-2);
+	color: var(--fahar-color-text-muted);
+}
+
+.fahar-crumbs li + li::before {
+	content: "\2039";
+	color: var(--fahar-color-text-muted);
+	opacity: 0.7;
+}
+
+html:dir(ltr) .fahar-crumbs li + li::before {
+	content: "\203A";
+}
+
+.fahar-article-page .fahar-crumbs a {
+	color: var(--fahar-color-text-muted);
+	text-decoration: none;
+	transition: color var(--fahar-motion-fast) var(--fahar-ease-standard);
+}
+
+.fahar-article-page .fahar-crumbs a:hover {
+	color: var(--fahar-color-accent);
+}
+
+.fahar-crumbs li:last-child a {
+	color: var(--fahar-color-text-secondary);
+}
+
+.fahar-article-page .fahar-article__title {
+	margin: 0;
+	color: var(--fahar-color-text);
+	font-size: clamp(1.75rem, 1.2rem + 2.4vw, 3.125rem);
+	font-weight: var(--fahar-weight-bold);
+	line-height: 1.5;
+	letter-spacing: 0;
+	text-wrap: balance;
+	overflow-wrap: anywhere;
+}
+
+.fahar-article__excerpt {
+	max-inline-size: 44rem;
+	margin: 0;
+	color: var(--fahar-color-text-secondary);
+	font-size: clamp(1rem, 0.95rem + 0.3vw, 1.1875rem);
+	line-height: 2;
+}
+
+/* Byline: the author, then facts in one quiet row. */
+.fahar-meta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--fahar-space-3) var(--fahar-space-5);
+	inline-size: 100%;
+	padding-block: var(--fahar-space-3);
+	border-block: 1px solid var(--fahar-color-border-strong);
+}
+
+.fahar-meta__author img {
+	grid-area: avatar;
+	inline-size: 2.75rem;
+	block-size: 2.75rem;
+	border-radius: var(--fahar-radius-round);
+	box-shadow: 0 0 0 2px var(--fahar-color-surface-elevated), 0 0 0 3px var(--fahar-color-accent-line);
+	object-fit: cover;
+}
+
+.fahar-meta__label,
+.fahar-meta__name {
+	display: block;
+	line-height: 1.5;
+}
+
+.fahar-meta__author {
+	display: grid;
+	grid-template-columns: auto auto;
+	grid-template-areas: "avatar label" "avatar name";
+	align-items: center;
+	justify-content: start;
+	column-gap: var(--fahar-space-3);
+}
+
+.fahar-meta__author .fahar-meta__label {
+	grid-area: label;
+	color: var(--fahar-color-text-muted);
+	font-size: 0.75rem;
+}
+
+.fahar-meta__author .fahar-meta__name {
+	grid-area: name;
+	color: var(--fahar-color-text);
+	font-size: var(--fahar-text-body-sm);
+	font-weight: var(--fahar-weight-semibold);
+}
+
+.fahar-meta__list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--fahar-space-2) var(--fahar-space-4);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.fahar-meta__item {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--fahar-space-2);
+	color: var(--fahar-color-text-secondary);
+	font-size: 0.8125rem;
+	white-space: nowrap;
+}
+
+.fahar-meta__item svg {
+	flex: none;
+	inline-size: 1.0625rem;
+	block-size: 1.0625rem;
+	fill: none;
+	stroke: var(--fahar-color-accent);
+	stroke-width: 1.75;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.fahar-article-page .fahar-meta__item a {
+	color: inherit;
+	text-decoration: none;
+}
+
+.fahar-article-page .fahar-meta__item a:hover {
+	color: var(--fahar-color-accent);
+}
+
+/* Chips: categories and tags. */
+.fahar-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--fahar-space-2);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.fahar-article-page .fahar-chip {
+	display: inline-flex;
+	align-items: center;
+	min-block-size: 2rem;
+	padding-inline: var(--fahar-space-3);
+	border-radius: var(--fahar-radius-pill);
+	background: var(--fahar-color-accent-tint);
+	box-shadow: inset 0 0 0 1px var(--fahar-color-accent-line);
+	color: var(--fahar-color-accent);
+	font-size: 0.8125rem;
+	font-weight: var(--fahar-weight-semibold);
+	text-decoration: none;
+	transition:
+		background-color var(--fahar-motion-fast) var(--fahar-ease-standard),
+		color var(--fahar-motion-fast) var(--fahar-ease-standard);
+}
+
+.fahar-article-page .fahar-chip:hover {
+	background: var(--fahar-color-accent);
+	color: var(--fahar-on-accent, #fffaf0);
+}
+
+.fahar-chips--tags .fahar-chip {
+	background: var(--fahar-fill-1);
+	box-shadow: inset 0 0 0 1px var(--fahar-color-border);
+	color: var(--fahar-color-text-secondary);
+	font-weight: var(--fahar-weight-regular);
+}
+
+/* Cover: wide, a fixed ratio, soft frame. */
+.fahar-article__cover {
+	max-inline-size: 64rem;
+	margin: 0 auto var(--fahar-space-6);
+	overflow: hidden;
+	border-radius: var(--fahar-radius-xl);
+	background: var(--fahar-color-surface);
+	box-shadow: var(--fahar-shadow-medium);
+}
+
+@media (min-width: 64rem) {
+	.fahar-article__cover {
+		margin-block-end: var(--fahar-space-8);
+		border-radius: var(--fahar-radius-card);
+	}
+}
+
+.fahar-article__cover img {
+	display: block;
+	inline-size: 100%;
+	block-size: auto;
+	max-block-size: 36rem;
+	aspect-ratio: 16 / 9;
+	object-fit: cover;
+}
+
+/* ==========================================================================
+   Reading grid: contents | text | side column
+   ========================================================================== */
+
+.fahar-article__grid {
+	display: grid;
+	gap: var(--fahar-space-5);
+	grid-template-columns: minmax(0, 1fr);
+	justify-content: center;
+}
+
+.fahar-article__main {
+	inline-size: 100%;
+	max-inline-size: var(--fahar-article-measure);
+	margin-inline: auto;
+}
+
+/* The side column only exists where there is room for it. */
+.fahar-article__aside--end {
+	display: none;
+}
+
+@media (max-width: 63.999rem) {
+	.fahar-article__aside--start {
+		inline-size: 100%;
+		max-inline-size: var(--fahar-article-measure);
+		margin-inline: auto;
+	}
+}
+
+@media (min-width: 64rem) {
+	.fahar-article__grid {
+		grid-template-columns: var(--fahar-article-aside) minmax(0, var(--fahar-article-measure));
+		gap: var(--fahar-article-gap);
+	}
+
+	.fahar-article__main {
+		grid-column: 2;
+		margin-inline: 0;
+	}
+
+	.fahar-article__aside--start {
+		grid-column: 1;
+		grid-row: 1;
+	}
+
+	.fahar-article__aside--start .fahar-toc {
+		position: sticky;
+		inset-block-start: var(--fahar-article-sticky);
+	}
+}
+
+@media (min-width: 90rem) {
+	.fahar-article__grid {
+		grid-template-columns: var(--fahar-article-aside) minmax(0, var(--fahar-article-measure)) var(--fahar-article-aside);
+	}
+
+	.fahar-article__aside--end {
+		display: block;
+		grid-column: 3;
+		grid-row: 1;
+	}
+
+	.fahar-article__sticky {
+		position: sticky;
+		inset-block-start: var(--fahar-article-sticky);
+		display: grid;
+		gap: var(--fahar-space-5);
+	}
+}
+
+/* ==========================================================================
+   Contents (built by blog-single.js from the article's headings)
+   ========================================================================== */
+
+.fahar-toc[hidden] {
+	display: none;
+}
+
+.fahar-article-page .fahar-toc.fahar-lg {
+	border-radius: var(--fahar-radius-xl);
+}
+
+.fahar-toc__details {
+	padding: var(--fahar-space-2);
+}
+
+.fahar-toc__summary {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--fahar-space-2);
+	min-block-size: 2.75rem;
+	padding-inline: var(--fahar-space-3);
+	border-radius: var(--fahar-radius-lg);
+	color: var(--fahar-color-text);
+	font-size: var(--fahar-text-body-sm);
+	font-weight: var(--fahar-weight-bold);
+	list-style: none;
+	cursor: pointer;
+}
+
+.fahar-toc__summary::-webkit-details-marker {
+	display: none;
+}
+
+.fahar-toc__summary svg {
+	inline-size: 1rem;
+	block-size: 1rem;
+	fill: none;
+	stroke: currentcolor;
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	transition: rotate var(--fahar-lg-motion) var(--fahar-lg-ease);
+}
+
+.fahar-toc__details[open] .fahar-toc__summary svg {
+	rotate: 180deg;
+}
+
+.fahar-toc__list {
+	display: grid;
+	gap: 0.125rem;
+	max-block-size: min(60vh, 32rem);
+	margin: var(--fahar-space-1) 0 0;
+	padding: 0 0 var(--fahar-space-1);
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	list-style: none;
+	scrollbar-width: thin;
+}
+
+.fahar-article-page .fahar-toc__link {
+	position: relative;
+	display: block;
+	padding: 0.4375rem var(--fahar-space-3);
+	border-radius: var(--fahar-radius-md);
+	color: var(--fahar-color-text-muted);
+	font-size: 0.8125rem;
+	line-height: 1.7;
+	text-decoration: none;
+	transition:
+		color var(--fahar-motion-fast) var(--fahar-ease-standard),
+		background-color var(--fahar-motion-fast) var(--fahar-ease-standard);
+}
+
+.fahar-article-page .fahar-toc__link--sub {
+	padding-inline-start: var(--fahar-space-6);
+	font-size: 0.78125rem;
+}
+
+.fahar-article-page .fahar-toc__link:hover {
+	background: var(--fahar-fill-1);
+	color: var(--fahar-color-text);
+}
+
+.fahar-article-page .fahar-toc__link[aria-current="true"] {
+	background: var(--fahar-color-accent-tint);
+	color: var(--fahar-color-accent);
+	font-weight: var(--fahar-weight-semibold);
+}
+
+.fahar-toc__link[aria-current="true"]::before {
+	content: "";
+	position: absolute;
+	inset-block: 0.5rem;
+	inset-inline-start: 0;
+	inline-size: 3px;
+	border-radius: var(--fahar-radius-pill);
+	background: var(--fahar-color-accent);
+}
+
+/* ==========================================================================
+   Prose: the article text
+   ========================================================================== */
+
+.fahar-prose {
+	min-inline-size: 0;
+	color: var(--fahar-color-text-secondary);
+	font-size: var(--fahar-article-text);
+	line-height: 2.05;
+	overflow-wrap: break-word;
+	text-rendering: optimizeLegibility;
+}
+
+.fahar-prose > :first-child {
+	margin-block-start: 0;
+}
+
+.fahar-prose > :last-child {
+	margin-block-end: 0;
+}
+
+.fahar-prose :is(p, ul, ol, dl, blockquote, figure, pre, .fahar-table, .fahar-embed, .fahar-callout, .fahar-inline-related, .fahar-actions) {
+	margin-block: 0 1.25em;
+}
+
+.fahar-article-page .fahar-prose :is(h2, h3, h4, h5, h6) {
+	margin-block: 2em 0.65em;
+	color: var(--fahar-color-text);
+	font-family: inherit;
+	font-weight: var(--fahar-weight-bold);
+	line-height: 1.6;
+	letter-spacing: 0;
+	scroll-margin-block-start: var(--fahar-article-sticky);
+	text-wrap: balance;
+}
+
+.fahar-article-page .fahar-prose h2 {
+	padding-block-end: 0.35em;
+	border-block-end: 1px solid var(--fahar-color-border);
+	font-size: clamp(1.375rem, 1.2rem + 0.8vw, 1.875rem);
+}
+
+.fahar-article-page .fahar-prose h3 {
+	font-size: clamp(1.1875rem, 1.1rem + 0.5vw, 1.5rem);
+}
+
+.fahar-article-page .fahar-prose :is(h4, h5, h6) {
+	font-size: 1.125rem;
+}
+
+.fahar-prose :is(strong, b) {
+	color: var(--fahar-color-text);
+	font-weight: var(--fahar-weight-bold);
+}
+
+.fahar-article-page .fahar-prose a:not(.fahar-button) {
+	color: var(--fahar-color-accent);
+	text-decoration: underline;
+	text-decoration-color: var(--fahar-color-accent-line);
+	text-decoration-thickness: 0.08em;
+	text-underline-offset: 0.3em;
+	transition: color var(--fahar-motion-fast) var(--fahar-ease-standard);
+}
+
+.fahar-article-page .fahar-prose a:not(.fahar-button):hover {
+	color: var(--fahar-color-accent-hover);
+	text-decoration-color: currentcolor;
+}
+
+.fahar-prose :is(ul, ol) {
+	padding-inline-start: 1.5em;
+}
+
+.fahar-prose li {
+	margin-block-end: 0.4em;
+}
+
+.fahar-prose li::marker {
+	color: var(--fahar-color-accent);
+}
+
+.fahar-prose li > :is(ul, ol) {
+	margin-block: 0.4em 0;
+}
+
+.fahar-prose blockquote {
+	margin-inline: 0;
+	padding: var(--fahar-space-4) var(--fahar-space-5);
+	border: 0;
+	border-inline-start: 3px solid var(--fahar-color-accent);
+	border-radius: var(--fahar-radius-lg);
+	background: var(--fahar-color-accent-tint);
+	color: var(--fahar-color-text);
+	font-size: 1.05em;
+}
+
+.fahar-prose blockquote > :last-child {
+	margin-block-end: 0;
+}
+
+.fahar-prose hr {
+	block-size: 1px;
+	margin-block: 2.5em;
+	border: 0;
+	background: var(--fahar-color-border-strong);
+}
+
+.fahar-prose img {
+	display: block;
+	max-inline-size: 100%;
+	block-size: auto;
+	border-radius: var(--fahar-radius-lg);
+}
+
+.fahar-prose figure {
+	margin-inline: 0;
+}
+
+.fahar-prose figure img {
+	margin-inline: auto;
+}
+
+.fahar-prose figcaption {
+	margin-block-start: var(--fahar-space-2);
+	color: var(--fahar-color-text-muted);
+	font-size: 0.8125rem;
+	text-align: center;
+}
+
+.fahar-prose :is(code, kbd, samp) {
+	padding: 0.1em 0.4em;
+	border-radius: var(--fahar-radius-sm);
+	background: var(--fahar-fill-2);
+	color: var(--fahar-color-text);
+	font-size: 0.875em;
+}
+
+.fahar-prose pre {
+	padding: var(--fahar-space-4);
+	overflow-x: auto;
+	border-radius: var(--fahar-radius-lg);
+	background: var(--fahar-color-surface);
+	direction: ltr;
+	text-align: start;
+}
+
+.fahar-prose pre code {
+	padding: 0;
+	background: none;
+}
+
+/* Embeds keep a video's ratio at any width. */
+.fahar-embed {
+	position: relative;
+	overflow: hidden;
+	aspect-ratio: 16 / 9;
+	border-radius: var(--fahar-radius-lg);
+	background: var(--fahar-color-surface);
+}
+
+.fahar-embed iframe {
+	position: absolute;
+	inset: 0;
+	inline-size: 100%;
+	block-size: 100%;
+	border: 0;
+}
+
+/* Tables scroll inside their own box. */
+.fahar-table {
+	max-inline-size: 100%;
+	overflow-x: auto;
+	border-radius: var(--fahar-radius-lg);
+	box-shadow: inset 0 0 0 1px var(--fahar-color-border);
+}
+
+.fahar-table table {
+	inline-size: 100%;
+	min-inline-size: 28rem;
+	border-collapse: collapse;
+	font-size: 0.9375em;
+}
+
+.fahar-prose :is(th, td) {
+	padding: 0.625em 0.875em;
+	border: 0;
+	border-block-end: 1px solid var(--fahar-color-border);
+	text-align: start;
+}
+
+.fahar-prose th {
+	background: var(--fahar-fill-1);
+	color: var(--fahar-color-text);
+	font-weight: var(--fahar-weight-semibold);
+}
+
+/* Checklists: a list of services, benefits or links with gold ticks. */
+.fahar-prose .fahar-checklist {
+	display: grid;
+	gap: 0.5em var(--fahar-space-5);
+	padding: 0;
+	list-style: none;
+}
+
+@media (min-width: 40rem) {
+	.fahar-prose .fahar-checklist {
+		grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+	}
+}
+
+.fahar-prose .fahar-checklist li {
+	position: relative;
+	margin: 0;
+	padding-inline-start: 1.75em;
+}
+
+.fahar-prose .fahar-checklist li::marker {
+	content: none;
+}
+
+.fahar-prose .fahar-checklist li::before {
+	content: "";
+	position: absolute;
+	inset-block-start: 0.7em;
+	inset-inline-start: 0;
+	inline-size: 1.1em;
+	block-size: 1.1em;
+	border-radius: var(--fahar-radius-round);
+	background: var(--fahar-color-accent-tint) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b8892a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12.5 4 4 8-9'/%3E%3C/svg%3E") center / 70% no-repeat;
+	box-shadow: inset 0 0 0 1px var(--fahar-color-accent-line);
+}
+
+.fahar-article-page .fahar-prose .fahar-checklist a {
+	color: var(--fahar-color-text);
+	text-decoration: none;
+}
+
+/* Callouts: a short group (a call to action, a list of services) set apart from the text. */
+.fahar-prose .fahar-callout {
+	display: grid;
+	gap: var(--fahar-space-3);
+	justify-items: start;
+	padding: var(--fahar-space-5);
+	border-radius: var(--fahar-radius-xl);
+	background: var(--fahar-color-surface-elevated);
+	box-shadow: inset 0 0 0 1px var(--fahar-color-border), var(--fahar-shadow-subtle);
+}
+
+.fahar-prose .fahar-callout > * {
+	margin: 0;
+	max-inline-size: 100%;
+}
+
+.fahar-article-page .fahar-prose .fahar-callout :is(h2, h3, h4) {
+	padding: 0;
+	border: 0;
+	font-size: 1.25rem;
+}
+
+/* Buttons: the gold glass pill. */
+.fahar-prose .fahar-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--fahar-space-3);
+}
+
+.fahar-article-page .fahar-button {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--fahar-space-2);
+	min-block-size: 2.75rem;
+	padding: 0.625rem 1.5rem;
+	border-radius: var(--fahar-radius-pill);
+	background:
+		linear-gradient(180deg, rgb(255 255 255 / 34%), transparent 60%),
+		var(--fahar-color-accent);
+	box-shadow:
+		inset 0 1px 1px rgb(255 255 255 / 45%),
+		inset 0 -1px 1px rgb(0 0 0 / 12%),
+		var(--fahar-lg-shadow);
+	color: var(--fahar-on-accent, #fffaf0);
+	font-size: 0.9375rem;
+	font-weight: var(--fahar-weight-semibold);
+	line-height: 1.4;
+	text-align: center;
+	text-decoration: none;
+	transition:
+		translate var(--fahar-lg-motion) var(--fahar-lg-ease),
+		scale var(--fahar-lg-motion) var(--fahar-lg-ease),
+		background-color var(--fahar-motion-fast) var(--fahar-ease-standard);
+}
+
+.fahar-article-page .fahar-button:hover {
+	background-color: var(--fahar-color-accent-hover);
+	color: var(--fahar-on-accent, #fffaf0);
+	translate: 0 -2px;
+}
+
+.fahar-article-page .fahar-button:active {
+	scale: 0.97;
+	translate: 0 0;
+}
+
+/* The pasted "suggested article" box. */
+.fahar-prose .fahar-inline-related {
+	margin-block: 1.75em;
+}
+
+.fahar-article-page .fahar-prose .fahar-inline-related a {
+	display: grid;
+	grid-template-columns: 6.5rem minmax(0, 1fr);
+	align-items: center;
+	gap: var(--fahar-space-4);
+	padding: var(--fahar-space-3);
+	border-radius: var(--fahar-radius-xl);
+	background: var(--fahar-color-surface-elevated);
+	box-shadow: inset 0 0 0 1px var(--fahar-color-border), var(--fahar-shadow-subtle);
+	color: var(--fahar-color-text);
+	text-decoration: none;
+	transition:
+		translate var(--fahar-lg-motion) var(--fahar-lg-ease),
+		box-shadow var(--fahar-motion-normal) var(--fahar-ease-standard);
+}
+
+.fahar-article-page .fahar-prose .fahar-inline-related a:hover {
+	box-shadow: inset 0 0 0 1px var(--fahar-color-accent-line), var(--fahar-lg-shadow);
+	translate: 0 -2px;
+}
+
+.fahar-prose .fahar-inline-related img {
+	inline-size: 100%;
+	aspect-ratio: 4 / 3;
+	border-radius: var(--fahar-radius-lg);
+	object-fit: cover;
+}
+
+.fahar-prose .fahar-inline-related__text {
+	display: grid;
+	gap: 0.375rem;
+	justify-items: start;
+	line-height: 1.7;
+}
+
+.fahar-prose .fahar-inline-related__tag {
+	padding: 0.1em 0.75em;
+	border-radius: var(--fahar-radius-pill);
+	background: var(--fahar-color-accent-tint);
+	color: var(--fahar-color-accent);
+	font-size: 0.75rem;
+	font-weight: var(--fahar-weight-semibold);
+}
+
+.fahar-prose .fahar-inline-related__title {
+	font-size: 1rem;
+	font-weight: var(--fahar-weight-semibold);
+}
+
+/* Forms that editors put in content. */
+.fahar-article-page :is(input:not([type="checkbox"], [type="radio"], [type="submit"], [type="button"]), textarea, select) {
+	inline-size: 100%;
+	min-block-size: 2.875rem;
+	padding: 0.625rem 0.875rem;
+	border: 0;
+	border-radius: var(--fahar-radius-md);
+	background: var(--fahar-color-surface-elevated);
+	box-shadow: inset 0 0 0 1px var(--fahar-color-border-strong);
+	color: var(--fahar-color-text);
+}
+
+.fahar-article-page :is(input, textarea, select):focus {
+	outline: 2px solid var(--fahar-color-focus);
+	outline-offset: 1px;
+}
+
+/* ==========================================================================
+   Foot: tags, share, author, previous and next
+   ========================================================================== */
+
+.fahar-article__foot {
+	display: grid;
+	gap: var(--fahar-space-5);
+	margin-block-start: var(--fahar-space-7);
+	padding-block-start: var(--fahar-space-5);
+	border-block-start: 1px solid var(--fahar-color-border-strong);
+}
+
+.fahar-share {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--fahar-space-2);
+}
+
+.fahar-share__label {
+	margin-inline-end: var(--fahar-space-2);
+	color: var(--fahar-color-text-muted);
+	font-size: var(--fahar-text-meta);
+	font-weight: var(--fahar-weight-semibold);
+}
+
+.fahar-article-page .fahar-share__button {
+	display: inline-grid;
+	place-items: center;
+	inline-size: 2.75rem;
+	block-size: 2.75rem;
+	padding: 0;
+	border: 0;
+	border-radius: var(--fahar-radius-round);
+	background: var(--fahar-fill-1);
+	box-shadow: inset 0 0 0 1px var(--fahar-color-border-strong);
+	color: var(--fahar-color-text-secondary);
+	cursor: pointer;
+	transition:
+		background-color var(--fahar-motion-fast) var(--fahar-ease-standard),
+		color var(--fahar-motion-fast) var(--fahar-ease-standard),
+		scale var(--fahar-lg-motion) var(--fahar-lg-ease);
+}
+
+.fahar-article-page .fahar-share__button:hover {
+	background: var(--fahar-color-accent);
+	color: var(--fahar-on-accent, #fffaf0);
+	scale: 1.06;
+}
+
+.fahar-share__button svg {
+	inline-size: 1.25rem;
+	block-size: 1.25rem;
+	fill: none;
+	stroke: currentcolor;
+	stroke-width: 1.75;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.fahar-share__button.is-copied {
+	background: var(--fahar-color-accent-tint);
+	color: var(--fahar-color-accent);
+}
+
+.fahar-share--side {
+	display: grid;
+	justify-items: start;
+	gap: var(--fahar-space-3);
+	grid-template-columns: repeat(auto-fit, 2.75rem);
+}
+
+.fahar-share--side .fahar-share__label {
+	grid-column: 1 / -1;
+	margin: 0;
+}
+
+@media (min-width: 90rem) {
+	.fahar-share--foot {
+		display: none;
+	}
+}
+
+.fahar-author-box {
+	display: flex;
+	align-items: center;
+	gap: var(--fahar-space-4);
+	padding: var(--fahar-space-4);
+	border-radius: var(--fahar-radius-xl);
+	background: var(--fahar-color-surface-elevated);
+	box-shadow: inset 0 0 0 1px var(--fahar-color-border), var(--fahar-shadow-subtle);
+}
+
+.fahar-author-box img {
+	flex: none;
+	inline-size: 4rem;
+	block-size: 4rem;
+	border-radius: var(--fahar-radius-round);
+	object-fit: cover;
+}
+
+.fahar-author-box__name {
+	margin: 0 0 0.25rem;
+	color: var(--fahar-color-text);
+	font-weight: var(--fahar-weight-bold);
+}
+
+.fahar-author-box__bio {
+	margin: 0;
+	color: var(--fahar-color-text-secondary);
+	font-size: var(--fahar-text-body-sm);
+	line-height: 1.9;
+}
+
+/* Previous and next: two cards that carry the reader on. */
+.fahar-article-nav {
+	display: grid;
+	gap: var(--fahar-space-3);
+	margin-block-start: var(--fahar-space-6);
+}
+
+@media (min-width: 40rem) {
+	.fahar-article-nav {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.fahar-article-nav__link--next:only-child {
+		grid-column: 2;
+	}
+}
+
+.fahar-article-page .fahar-article-nav__link {
+	display: flex;
+	align-items: center;
+	gap: var(--fahar-space-3);
+	padding: var(--fahar-space-3);
+	border-radius: var(--fahar-radius-xl);
+	background: var(--fahar-color-surface-elevated);
+	box-shadow: inset 0 0 0 1px var(--fahar-color-border), var(--fahar-shadow-subtle);
+	color: var(--fahar-color-text);
+	text-decoration: none;
+	transition:
+		translate var(--fahar-lg-motion) var(--fahar-lg-ease),
+		box-shadow var(--fahar-motion-normal) var(--fahar-ease-standard);
+}
+
+.fahar-article-page .fahar-article-nav__link:hover {
+	box-shadow: inset 0 0 0 1px var(--fahar-color-accent-line), var(--fahar-lg-shadow);
+	translate: 0 -2px;
+}
+
+/* The next card keeps its thumbnail on the far side, so the arrow points the way the reader is going. */
+.fahar-article-nav__link--next {
+	flex-direction: row-reverse;
+	text-align: end;
+}
+
+.fahar-article-nav__thumb {
+	flex: none;
+	inline-size: 4.5rem;
+	block-size: 4.5rem;
+	overflow: hidden;
+	border-radius: var(--fahar-radius-lg);
+	background: var(--fahar-color-surface);
+}
+
+.fahar-article-nav__thumb img {
+	inline-size: 100%;
+	block-size: 100%;
+	object-fit: cover;
+}
+
+.fahar-article-nav__text {
+	display: grid;
+	flex: 1;
+	gap: 0.25rem;
+	min-inline-size: 0;
+}
+
+.fahar-article-nav__link--next .fahar-article-nav__text {
+	justify-items: end;
+}
+
+.fahar-article-nav__label {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--fahar-space-1);
+	color: var(--fahar-color-accent);
+	font-size: 0.8125rem;
+	font-weight: var(--fahar-weight-semibold);
+}
+
+.fahar-article-nav__label svg {
+	inline-size: 1rem;
+	block-size: 1rem;
+	fill: none;
+	stroke: currentcolor;
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+/* The arrow is drawn pointing right: in a right-to-left page "next" points left. */
+.fahar-article-nav__link--previous .fahar-article-nav__label svg {
+	scale: -1 1;
+}
+
+html:dir(rtl) .fahar-article-nav__link--previous .fahar-article-nav__label svg {
+	scale: 1 1;
+}
+
+html:dir(rtl) .fahar-article-nav__link--next .fahar-article-nav__label svg {
+	scale: -1 1;
+}
+
+.fahar-article-nav__title {
+	display: -webkit-box;
+	overflow: hidden;
+	font-size: var(--fahar-text-body-sm);
+	font-weight: var(--fahar-weight-semibold);
+	line-height: 1.7;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+
+/* Side column: the newest articles. */
+.fahar-latest {
+	display: grid;
+	gap: var(--fahar-space-3);
+}
+
+.fahar-article-page .fahar-latest__title {
+	margin: 0;
+	color: var(--fahar-color-text);
+	font-size: var(--fahar-text-body-sm);
+	font-weight: var(--fahar-weight-bold);
+}
+
+.fahar-latest__list {
+	display: grid;
+	gap: var(--fahar-space-2);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.fahar-article-page .fahar-latest__link {
+	display: grid;
+	grid-template-columns: 3.5rem minmax(0, 1fr);
+	align-items: center;
+	gap: var(--fahar-space-3);
+	padding: var(--fahar-space-2);
+	border-radius: var(--fahar-radius-lg);
+	color: var(--fahar-color-text-secondary);
+	text-decoration: none;
+	transition: background-color var(--fahar-motion-fast) var(--fahar-ease-standard);
+}
+
+.fahar-article-page .fahar-latest__link:hover {
+	background: var(--fahar-fill-1);
+	color: var(--fahar-color-text);
+}
+
+.fahar-latest__thumb {
+	overflow: hidden;
+	aspect-ratio: 1;
+	border-radius: var(--fahar-radius-md);
+	background: var(--fahar-color-surface);
+}
+
+.fahar-latest__thumb img {
+	inline-size: 100%;
+	block-size: 100%;
+	object-fit: cover;
+}
+
+.fahar-latest__name {
+	display: -webkit-box;
+	overflow: hidden;
+	font-size: 0.8125rem;
+	line-height: 1.7;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+}
+
+/* ==========================================================================
+   Related articles and comments
+   ========================================================================== */
+
+.fahar-article-page .fahar-section-title {
+	margin: 0 0 var(--fahar-space-5);
+	color: var(--fahar-color-text);
+	font-size: var(--fahar-text-heading-3);
+	font-weight: var(--fahar-weight-bold);
+}
+
+/* Related articles: paper cards. */
+.fahar-article-related {
+	max-inline-size: var(--fahar-article-wide);
+	margin: var(--fahar-space-8) auto 0;
+}
+
+.fahar-article-page .fahar-article-comments .comment-reply-title,
+.fahar-article-page .fahar-article-comments .comments-title {
+	margin: 0 0 var(--fahar-space-5);
+	color: var(--fahar-color-text);
+	font-size: var(--fahar-text-heading-3);
+	font-weight: var(--fahar-weight-bold);
+}
+
+.fahar-article-related__grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+	gap: var(--fahar-space-4);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.fahar-article-page .fahar-article-related__card {
+	display: grid;
+	gap: var(--fahar-space-3);
+	block-size: 100%;
+	padding: 0.375rem 0.375rem var(--fahar-space-4);
+	border-radius: var(--fahar-radius-xl);
+	background: var(--fahar-color-surface-elevated);
+	box-shadow: inset 0 0 0 1px var(--fahar-color-border), var(--fahar-shadow-subtle);
+	color: var(--fahar-color-text);
+	text-decoration: none;
+	transition:
+		translate var(--fahar-lg-motion) var(--fahar-lg-ease),
+		box-shadow var(--fahar-motion-normal) var(--fahar-ease-standard);
+}
+
+.fahar-article-page .fahar-article-related__card:hover {
+	box-shadow: inset 0 0 0 1px var(--fahar-color-accent-line), var(--fahar-lg-shadow);
+	color: var(--fahar-color-text);
+	translate: 0 -3px;
+}
+
+.fahar-article-related__media {
+	display: block;
+	overflow: hidden;
+	aspect-ratio: 16 / 10;
+	border-radius: calc(var(--fahar-radius-xl) - 0.375rem);
+	background-color: var(--fahar-color-surface);
+}
+
+.fahar-article-related__media img {
+	inline-size: 100%;
+	block-size: 100%;
+	object-fit: cover;
+	transition: scale var(--fahar-lg-motion) var(--fahar-lg-ease);
+}
+
+.fahar-article-related__card:hover img {
+	scale: 1.04;
+}
+
+.fahar-article-related__name {
+	padding-inline: var(--fahar-space-3);
+	font-size: var(--fahar-text-body);
+	font-weight: var(--fahar-weight-semibold);
+	line-height: 1.7;
+}
+
+.fahar-article-related__date {
+	padding-inline: var(--fahar-space-3);
+	color: var(--fahar-color-text-muted);
+	font-size: var(--fahar-text-meta);
+}
+
+/* Comments */
+.fahar-article-comments {
+	max-inline-size: var(--fahar-article-measure);
+	margin: var(--fahar-space-8) auto 0;
+	color: var(--fahar-color-text-secondary);
+	font-size: var(--fahar-text-body-sm);
+}
+
+.fahar-article-comments :is(.comment-list, .children) {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.fahar-article-comments .children {
+	padding-inline-start: var(--fahar-space-5);
+}
+
+.fahar-article-comments .comment-body {
+	margin-block-end: var(--fahar-space-3);
+	padding: var(--fahar-space-4);
+	border-radius: var(--fahar-radius-lg);
+	background: var(--fahar-color-surface-elevated);
+	box-shadow: inset 0 0 0 1px var(--fahar-color-border);
+}
+
+.fahar-article-comments .comment-author img {
+	display: inline-block;
+	border-radius: var(--fahar-radius-round);
+	vertical-align: middle;
+}
+
+.fahar-article-comments :is(.fn, .fn a) {
+	color: var(--fahar-color-text);
+	font-weight: var(--fahar-weight-semibold);
+	font-style: normal;
+}
+
+.fahar-article-comments :is(.comment-metadata, .comment-metadata a, .says) {
+	color: var(--fahar-color-text-muted);
+	font-size: var(--fahar-text-meta);
+	text-decoration: none;
+}
+
+.fahar-article-comments .comment-form {
+	display: grid;
+	gap: var(--fahar-space-3);
+}
+
+.fahar-article-comments .comment-form label {
+	display: block;
+	margin-block-end: var(--fahar-space-1);
+	color: var(--fahar-color-text);
+	font-weight: var(--fahar-weight-medium);
+}
+
+.fahar-article-comments .comment-form-cookies-consent {
+	display: flex;
+	align-items: center;
+	gap: var(--fahar-space-2);
+}
+
+.fahar-article-comments .comment-form-cookies-consent label {
+	margin: 0;
+	font-weight: var(--fahar-weight-regular);
+}
+
+.fahar-article-comments .form-submit input[type="submit"].submit {
+	inline-size: auto;
+	min-block-size: 2.875rem;
+	padding: 0.625rem 1.75rem;
+	border: 0;
+	border-radius: var(--fahar-radius-pill);
+	background:
+		linear-gradient(180deg, rgb(255 255 255 / 34%), transparent 60%),
+		var(--fahar-color-accent);
+	box-shadow: var(--fahar-lg-shadow);
+	color: var(--fahar-on-accent, #fffaf0);
+	font-weight: var(--fahar-weight-semibold);
+	cursor: pointer;
+}
+
+.fahar-article-comments .form-submit input[type="submit"].submit:hover {
+	background-color: var(--fahar-color-accent-hover);
+}
+
+.fahar-article-comments a {
+	color: var(--fahar-color-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	:root {
+		transition: none;
+	}
+
+	.fahar-article-page :is(.fahar-button, .fahar-share__button, .fahar-article-nav__link, .fahar-inline-related a, .fahar-article-related__card, .fahar-article-related__media img) {
+		transition: none;
+	}
+
+	.fahar-read-progress {
+		transition: none;
+	}
+}

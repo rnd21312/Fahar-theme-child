@@ -1,6 +1,6 @@
 <?php
 /**
- * Reusable portfolio card.
+ * Portfolio pin card: a full-bleed image tile with its title and description below.
  *
  * Accepts `post` as a WP_Post or post ID through get_template_part() args.
  *
@@ -41,15 +41,11 @@ if ( '' === $fahar_card_title ) {
 	$fahar_card_title = __( 'نمونه‌کار بدون عنوان', 'fahar-theme-child' );
 }
 
-$fahar_card_destination   = fahar_theme_get_portfolio_destination( $fahar_card_post );
-$fahar_card_url           = $fahar_card_destination['url'];
-$fahar_card_opens_new_tab = $fahar_card_destination['opens_new_tab'];
+$fahar_card_url      = get_permalink( $fahar_card_post );
+$fahar_card_cover_id = fahar_theme_get_portfolio_cover_id( $fahar_card_post );
+$fahar_card_image    = '';
 
-$fahar_card_cover_id  = fahar_theme_get_portfolio_cover_id( $fahar_card_post );
-$fahar_card_cover_url = fahar_theme_get_portfolio_cover_url( $fahar_card_post, 'medium_large' );
-$fahar_card_image     = '';
-
-if ( $fahar_card_cover_id && $fahar_card_cover_url ) {
+if ( $fahar_card_cover_id ) {
 	$fahar_card_image = wp_get_attachment_image(
 		$fahar_card_cover_id,
 		'medium_large',
@@ -57,34 +53,61 @@ if ( $fahar_card_cover_id && $fahar_card_cover_url ) {
 		array(
 			'class'    => 'fahar-portfolio-card__image',
 			'alt'      => '',
-			'decoding' => 'async',
-			'sizes'    => '(min-width: 90rem) 15vw, (min-width: 64rem) 18vw, (min-width: 48rem) 25vw, 50vw',
+			'loading'       => empty( $args['eager'] ) ? 'lazy' : 'eager',
+			'fetchpriority' => empty( $args['eager'] ) ? 'auto' : 'high',
+			'decoding'      => 'async',
+			'sizes'         => '(min-width: 120rem) 17rem, (min-width: 48rem) 15rem, 48vw',
 		)
 	);
 }
 
-$fahar_card_terms = fahar_theme_get_portfolio_terms( $fahar_card_post );
-$fahar_card_term  = $fahar_card_terms ? reset( $fahar_card_terms ) : null;
-$fahar_card_meta  = $fahar_card_term instanceof WP_Term ? $fahar_card_term->name : '';
-$fahar_card_class = $fahar_card_url ? 'fahar-portfolio-card fahar-portfolio-card--linked' : 'fahar-portfolio-card';
+$fahar_card_is_featured = fahar_theme_get_case_study_field( $fahar_card_post, 'featured' );
+$fahar_card_class       = 'fahar-portfolio-card';
+
+if ( $fahar_card_is_featured ) {
+	$fahar_card_class .= ' fahar-portfolio-card--featured';
+}
+
+/*
+ * Tile rhythm. Nearly every cover on this catalogue is square, so intrinsic
+ * ratios alone produce a uniform grid; a deterministic rhythm keyed to the
+ * post ID gives the feed variation across its width as well as its height and
+ * stays stable as further pages load. A genuinely landscape cover is always
+ * given the wide slot regardless of the rhythm.
+ */
+$fahar_card_metadata = $fahar_card_cover_id ? wp_get_attachment_metadata( $fahar_card_cover_id ) : array();
+$fahar_card_width    = isset( $fahar_card_metadata['width'] ) ? absint( $fahar_card_metadata['width'] ) : 0;
+$fahar_card_height   = isset( $fahar_card_metadata['height'] ) ? absint( $fahar_card_metadata['height'] ) : 0;
+$fahar_card_ratio    = $fahar_card_width && $fahar_card_height ? $fahar_card_width / $fahar_card_height : 0;
+$fahar_card_slot     = $fahar_card_post->ID % 12;
+
+// Featured work always takes the tallest tile, the most visual weight a one-column card can have.
+if ( $fahar_card_is_featured ) {
+	$fahar_card_class .= ' fahar-portfolio-card--tall';
+} elseif ( $fahar_card_ratio >= 1.3 || in_array( $fahar_card_slot, array( 0, 7 ), true ) ) {
+	$fahar_card_class .= ' fahar-portfolio-card--wide';
+} elseif ( $fahar_card_ratio && $fahar_card_ratio <= 0.8 ) {
+	$fahar_card_class .= ' fahar-portfolio-card--tall';
+} elseif ( in_array( $fahar_card_slot, array( 2, 5, 9 ), true ) ) {
+	$fahar_card_class .= ' fahar-portfolio-card--tall';
+}
+
+$fahar_card_description = has_excerpt( $fahar_card_post ) ? trim( get_the_excerpt( $fahar_card_post ) ) : '';
+
+if ( '' === $fahar_card_description ) {
+	$fahar_card_terms = fahar_theme_get_portfolio_terms( $fahar_card_post, fahar_theme_get_explore_filter_taxonomy( 'category' ) );
+
+	if ( $fahar_card_terms ) {
+		$fahar_card_description = $fahar_card_terms[0]->name;
+	}
+}
 ?>
 <article
 	<?php post_class( $fahar_card_class, $fahar_card_post->ID ); ?>
 	data-fahar-portfolio-id="<?php echo esc_attr( $fahar_card_post->ID ); ?>"
 	data-fahar-portfolio-type="<?php echo esc_attr( $fahar_card_type ); ?>"
 >
-	<?php if ( $fahar_card_url ) : ?>
-		<a
-			class="fahar-portfolio-card__link"
-			href="<?php echo esc_url( $fahar_card_url ); ?>"
-			<?php if ( $fahar_card_opens_new_tab ) : ?>
-				target="_blank"
-				rel="noopener noreferrer"
-			<?php endif; ?>
-		>
-	<?php else : ?>
-		<div class="fahar-portfolio-card__link fahar-portfolio-card__link--static">
-	<?php endif; ?>
+	<a class="fahar-portfolio-card__link" href="<?php echo esc_url( $fahar_card_url ); ?>">
 		<div class="fahar-portfolio-card__media">
 			<?php if ( $fahar_card_image ) : ?>
 				<?php echo $fahar_card_image; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Generated by WordPress core. ?>
@@ -94,8 +117,9 @@ $fahar_card_class = $fahar_card_url ? 'fahar-portfolio-card fahar-portfolio-card
 				</div>
 			<?php endif; ?>
 
-			<?php if ( 'video' === $fahar_card_type ) : ?>
-				<span class="fahar-portfolio-card__play" aria-hidden="true">
+			<?php // Any project with a playable video, whatever its declared type, wears the badge. ?>
+			<?php if ( fahar_theme_portfolio_has_video( $fahar_card_post ) ) : ?>
+				<span class="fahar-portfolio-card__play fahar-lg fahar-lg--clear fahar-lg--no-refract" aria-hidden="true">
 					<svg viewBox="0 0 24 24" focusable="false" aria-hidden="true">
 						<path d="M8.5 5.8v12.4L18 12 8.5 5.8Z" fill="currentColor" />
 					</svg>
@@ -103,17 +127,14 @@ $fahar_card_class = $fahar_card_url ? 'fahar-portfolio-card fahar-portfolio-card
 			<?php endif; ?>
 		</div>
 
-		<div class="fahar-portfolio-card__content">
-			<h3 class="fahar-portfolio-card__title"><?php echo esc_html( $fahar_card_title ); ?></h3>
-			<?php if ( $fahar_card_meta ) : ?>
-				<div class="fahar-portfolio-card__meta"><?php echo esc_html( $fahar_card_meta ); ?></div>
+		<div class="fahar-portfolio-card__body">
+			<h2 class="fahar-portfolio-card__title"><?php echo esc_html( $fahar_card_title ); ?></h2>
+
+			<?php if ( '' !== $fahar_card_description ) : ?>
+				<p class="fahar-portfolio-card__description"><?php echo esc_html( $fahar_card_description ); ?></p>
 			<?php endif; ?>
 		</div>
-	<?php if ( $fahar_card_url ) : ?>
-		</a>
-	<?php else : ?>
-		</div>
-	<?php endif; ?>
+	</a>
 </article>
 <?php
 unset(
@@ -122,14 +143,16 @@ unset(
 	$fahar_card_type_labels,
 	$fahar_card_type_label,
 	$fahar_card_title,
-	$fahar_card_destination,
 	$fahar_card_url,
-	$fahar_card_opens_new_tab,
 	$fahar_card_cover_id,
-	$fahar_card_cover_url,
 	$fahar_card_image,
-	$fahar_card_terms,
-	$fahar_card_term,
-	$fahar_card_meta,
-	$fahar_card_class
+	$fahar_card_is_featured,
+	$fahar_card_class,
+	$fahar_card_metadata,
+	$fahar_card_width,
+	$fahar_card_height,
+	$fahar_card_ratio,
+	$fahar_card_slot,
+	$fahar_card_description,
+	$fahar_card_terms
 );

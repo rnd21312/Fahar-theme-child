@@ -264,42 +264,384 @@ function fahar_theme_include_all_portfolio_types_in_query( $exclude = true ) {
  * @return WP_Query
  */
 function fahar_theme_query_portfolios( $query_args ) {
+	$query_args = (array) $query_args;
+	$has_search = ! empty( $query_args['s'] ) && is_scalar( $query_args['s'] );
+
 	add_filter( 'astra_portfolio_exclude_portfolio_items', 'fahar_theme_include_all_portfolio_types_in_query', PHP_INT_MAX );
 
+	if ( $has_search ) {
+		add_filter( 'posts_search', 'fahar_theme_portfolio_search_clause', PHP_INT_MAX, 2 );
+		add_filter( 'posts_search_orderby', 'fahar_theme_portfolio_search_orderby', PHP_INT_MAX, 2 );
+	}
+
 	try {
-		$query = new WP_Query( (array) $query_args );
+		$query = new WP_Query( $query_args );
 	} finally {
 		remove_filter( 'astra_portfolio_exclude_portfolio_items', 'fahar_theme_include_all_portfolio_types_in_query', PHP_INT_MAX );
+
+		if ( $has_search ) {
+			remove_filter( 'posts_search', 'fahar_theme_portfolio_search_clause', PHP_INT_MAX );
+			remove_filter( 'posts_search_orderby', 'fahar_theme_portfolio_search_orderby', PHP_INT_MAX );
+		}
 	}
 
 	return $query;
 }
 
 /**
- * Validate a locally resolvable attachment ID.
+ * Order portfolio search results by match, treating both spellings alike.
+ *
+ * Core's relevance CASE compares the raw phrase, so a spaced phrase only
+ * earns its top tier on spaced titles. Comparing against a joiner-stripped
+ * copy of each column puts "بسته بندی" and "بسته‌بندی" titles in the same
+ * first tier, then all-words, any-word, excerpt, and content matches.
  *
  * @internal
- * @param mixed $attachment_id Possible attachment ID.
- * @return int
+ * @param string   $orderby ORDER BY clause core built for this search.
+ * @param WP_Query $query   Query being built.
+ * @return string
  */
-function fahar_theme_normalize_attachment_id( $attachment_id ) {
-	$attachment_id = absint( $attachment_id );
-	$attachment    = $attachment_id ? get_post( $attachment_id ) : null;
+function fahar_theme_portfolio_search_orderby( $orderby, $query ) {
+	global $wpdb;
 
-	return $attachment instanceof WP_Post && 'attachment' === $attachment->post_type ? $attachment_id : 0;
+	$search = isset( $query->query_vars['s'] ) && is_scalar( $query->query_vars['s'] )
+		? fahar_theme_normalize_portfolio_search( (string) $query->query_vars['s'] )
+		: '';
+
+	if ( '' === $search || ! isset( $query->query_vars['orderby'] ) || 'relevance' !== $query->query_vars['orderby'] ) {
+		return $orderby;
+	}
+
+	$normalized_column = static function ( $column ) use ( $wpdb ) {
+		return $wpdb->prepare(
+			"REPLACE({$wpdb->posts}.%i, %s, ' ')",
+			$column,
+			"\u{200C}"
+		);
+	};
+	$like = static function ( $column_expression, $word ) use ( $wpdb ) {
+		return $wpdb->prepare( $column_expression . ' LIKE %s', '%' . $wpdb->esc_like( $word ) . '%' );
+	};
+
+	$words     = array_values( array_filter( explode( ' ', $search ) ) );
+	$title     = $normalized_column( 'post_title' );
+	$boost_ids = fahar_theme_get_portfolio_search_boost_ids( $search );
+	$offset    = $boost_ids ? 1000 : 0;
+	$case      = 'WHEN ' . $like( $title, $search ) . ' THEN ' . ( 1 + $offset ) . ' ';
+
+	if ( count( $words ) > 1 ) {
+		$all_words = array();
+		$any_word  = array();
+
+		foreach ( $words as $word ) {
+			$any_word[]  = $like( $title, $word );
+			$all_words[] = $like( $title, $word );
+		}
+
+		$case .= 'WHEN ' . implode( ' AND ', $all_words ) . ' THEN ' . ( 2 + $offset ) . ' ';
+		$case .= 'WHEN ' . implode( ' OR ', $any_word ) . ' THEN ' . ( 3 + $offset ) . ' ';
+		$case .= 'WHEN ' . $like( $normalized_column( 'post_excerpt' ), $search ) . ' THEN ' . ( 4 + $offset ) . ' ';
+		$case .= 'WHEN ' . $like( $normalized_column( 'post_content' ), $search ) . ' THEN ' . ( 5 + $offset ) . ' ';
+		$case .= 'ELSE ' . ( 6 + $offset ) . ' ';
+	} else {
+		$case .= 'ELSE ' . ( 2 + $offset ) . ' ';
+	}
+
+	if ( $boost_ids ) {
+		$boost_case = '';
+		$rank       = 0;
+
+		foreach ( $boost_ids as $boost_id ) {
+			$rank++;
+			$boost_case .= $wpdb->prepare( "WHEN {$wpdb->posts}.ID = %d THEN %d ", $boost_id, $rank );
+		}
+
+		$case = $boost_case . 'ELSE (CASE ' . $case . 'END) ';
+	}
+
+	return '(CASE ' . $case . 'END)';
 }
 
 /**
- * Validate a locally resolvable image attachment ID.
+ * Include a search's curated leading posts in its matches.
+ *
+ * A listed post whose title and text never use the searched words would
+ * otherwise be filtered out by the `s` clause before ordering could ever
+ * rank it first. Wrapping the clause core built -- `(words...) OR ID IN
+ * (curated...)` -- keeps every other condition (status, taxonomy) in force
+ * while guaranteeing the curated pages are listed.
  *
  * @internal
- * @param mixed $attachment_id Possible image attachment ID.
- * @return int
+ * @param string   $search_sql Search clause core built for this query.
+ * @param WP_Query $query      Query being built.
+ * @return string
  */
-function fahar_theme_normalize_image_attachment_id( $attachment_id ) {
-	$attachment_id = fahar_theme_normalize_attachment_id( $attachment_id );
+function fahar_theme_portfolio_search_clause( $search_sql, $query ) {
+	global $wpdb;
 
-	return $attachment_id && wp_attachment_is_image( $attachment_id ) ? $attachment_id : 0;
+	if ( '' === trim( (string) $search_sql ) || ! isset( $query->query_vars['s'] ) || ! is_scalar( $query->query_vars['s'] ) ) {
+		return $search_sql;
+	}
+
+	$boost_ids = fahar_theme_get_portfolio_search_boost_ids( (string) $query->query_vars['s'] );
+
+	if ( ! $boost_ids ) {
+		return $search_sql;
+	}
+
+	$clause = (string) preg_replace( '/^\s*AND\s+/i', '', trim( (string) $search_sql ), 1 );
+	$ids    = implode( ',', array_map( 'absint', $boost_ids ) );
+
+	return ' AND (' . $clause . ' OR ' . $wpdb->posts . '.ID IN (' . $ids . '))';
+}
+
+/**
+ * Normalize a search phrase for a portfolio WP_Query `s` argument.
+ *
+ * Titles in the library mix the spaced and zero-width-joiner forms
+ * ("بسته بندی" older, "بسته‌بندی" newer). WP_Query splits `s` on spaces and
+ * requires every word, so turning a joiner into a space makes both typed
+ * forms match both title forms: each word is still a substring of the
+ * joined spelling. Without this the two forms return disjoint results.
+ *
+ * @internal
+ * @param string $search Raw search phrase.
+ * @return string
+ */
+function fahar_theme_normalize_portfolio_search( $search ) {
+	$search = str_replace( "\u{200C}", ' ', (string) $search );
+	$search = (string) preg_replace( '/\s+/', ' ', $search );
+
+	return trim( $search );
+}
+
+/**
+ * Curated result order for portfolio searches, by keyword group.
+ *
+ * Each group pairs the search phrases it answers with the portfolio posts
+ * that must lead those results, in order. Matching is broad: a group applies
+ * when a search shares at least two words with one of its phrases and those
+ * shared words cover most of the shorter side, whatever order they were
+ * typed in (see fahar_theme_get_portfolio_search_boost_ids()).
+ *
+ * @internal
+ * @return array<int, array{keywords: string[], posts: string[]}>
+ */
+function fahar_theme_get_portfolio_search_boost_groups() {
+	return (array) apply_filters(
+		'fahar_theme_portfolio_search_boost_groups',
+		array(
+			array(
+				'keywords' => array(
+					'تولید ویدیو',
+					'ساخت ویدیو',
+					'تولید محتوای ویدیویی',
+					'ویدیو مارکتینگ',
+					'خدمات تولید ویدیو',
+					'استودیو ساخت ویدیو',
+					'سفارش تولید ویدیو',
+					'تولید ویدیو برای کسب و کار',
+					'نمونه کار تولید ویدیو',
+					'ساخت ویدیو معرفی برند برای سایت',
+					'تولید ویدیو برای سایت',
+					'هزینه تولید ویدیو برای کسب و کار',
+				),
+				'posts'    => array(
+					'تیزر-تبلیغاتی-فروشگاه-خودرو-کارما',
+					'فیلم-صنعتی-پالایشگاه-طلای-سفید',
+					'ایونت-دریفت-انرژی-زا-edge',
+					'پشت-صحنه-ساخت-تیزر-تبلیغاتی-آسان-پک',
+					'تیزر-تبلیغاتی-ساختمان-آندو',
+					'تیزر-ساختمان-knot',
+					'تیزر-اسپیکر-sierra',
+				),
+			),
+			array(
+				'keywords' => array(
+					'فیلم تبلیغاتی',
+					'ویدیو تبلیغاتی',
+					'ویدیو تیزر',
+					'تیزر شرکت',
+					'ساخت تیزر تبلیغاتی',
+					'تیزر تبلیغاتی',
+					'ساخت کلیپ تبلیغاتی',
+					'ساخت فیلم تبلیغاتی',
+					'سفارش ساخت تیزر تبلیغاتی',
+					'قیمت ساخت تیزر تبلیغاتی',
+					'نمونه تیزر تبلیغاتی',
+					'ساخت تیزر معرفی محصول',
+					'سفارش ساخت تیزر برای رونمایی محصول جدید',
+					'ساخت تیزر تبلیغاتی برای برند مواد غذایی',
+					'نمونه تیزر تبلیغاتی محصول',
+					'ساخت تیزر معرفی محصول برای کمپین اینستاگرام',
+					'ساخت تیزر تبلیغاتی در تهران',
+					'هزینه ساخت تیزر تبلیغاتی',
+					'سفارش ساخت تیزر',
+					'ساخت تیزر اینستاگرام',
+				),
+				'posts'    => array(
+					'تیزر-ساختمان-knot',
+					'تیزر-ایونت-درگ-موتورسواری-تهران',
+					'تیزر-تبلیغاتی-فروشگاه-فراکو',
+					'تیزر-تبلیغاتی-برج-میکا',
+					'تیزر-تبلیغاتی-ساختمان-آندو',
+					'تیزر-تبلیغاتی-رستوران-هرموسو',
+					'ایونت-دریفت-انرژی-زا-edge',
+					'cafe-bazar-server-room-teaser',
+					'تیزر-اسپیکر-sierra',
+					'تیزر-برند-کرت',
+					'ورزشگاه-شهید-شهاییه-بانک-آینده',
+				),
+			),
+			array(
+				'keywords' => array(
+					'فیلم صنعتی',
+					'تیزر صنعتی',
+					'مستند صنعتی',
+					'مستند کارخانه',
+					'فیلم کارخانه',
+					'تیزر کارخانه',
+					'ساخت فیلم صنعتی',
+					'ساخت تیزر صنعتی',
+					'فیلمبرداری صنعتی',
+					'ساخت مستند صنعتی',
+					'ساخت فیلم معرفی کارخانه',
+					'فیلمبرداری خط تولید',
+					'ساخت فیلم معرفی شرکت',
+					'سفارش ساخت تیزر صنعتی',
+					'قیمت ساخت فیلم صنعتی',
+					'نمونه فیلم صنعتی کارخانه',
+				),
+				'posts'    => array(
+					'فیلم-صنعتی-سام-بلک-گلد',
+					'cafe-bazar-server-room-teaser',
+					'فیلم-صنعتی-پالایشگاه-طلای-سفید',
+					'فیلم-صنعتی-فسفات-سمنان',
+					'پشت-صحنه-ساخت-تیزر-تبلیغاتی-آسان-پک',
+					'فیلم-صنعتی-کارخانه-اهتمام-جم',
+					'ساخت-تیزر-معرفی-کارخانه-نیکان-تک-ایران',
+					'نمونه-کار-فیلم-صنعتی-شرکت-دژپا',
+					'تیزر-صنعتی-چاپ-و-بسته-بندی-آفرینش',
+					'فیلم-صنعتی-اسفنج-پلیمر',
+					'تیزر-صنعتی-کارخانه-یزد-استیل',
+					'پالایشگاه-دنیز-طلای-سیاه',
+					'فیلم-صنعتی-پالایشگاه-طلای-سیاه',
+					'jahanbakhsh-instructure-teaser',
+					'parsian-bank-tower-teaser',
+					'نمونه-کار-فیلم-صنعتی-تبلیغاتی-آسان-پک',
+				),
+			),
+			array(
+				'keywords' => array(
+					'ویدیو',
+				),
+				'posts'    => array(
+					'تیزر-تبلیغاتی-فروشگاه-خودرو-کارما',
+					'فیلم-صنعتی-پالایشگاه-طلای-سفید',
+					'ایونت-دریفت-انرژی-زا-edge',
+					'پشت-صحنه-ساخت-تیزر-تبلیغاتی-آسان-پک',
+					'تیزر-تبلیغاتی-ساختمان-آندو',
+					'تیزر-ساختمان-knot',
+					'تیزر-اسپیکر-sierra',
+				),
+			),
+		)
+	);
+}
+
+/**
+ * Return the curated leading posts for a search phrase, in order.
+ *
+ * Broad match: the best keyword phrase across all groups wins when the
+ * search shares at least two words with it and those words cover at least
+ * 60% of the shorter side, in any order. A one-word search boosts only when
+ * it exactly matches a one-word keyword. Ordinary relevance tiers still
+ * rank everything else.
+ *
+ * @internal
+ * @param string $search Raw search phrase.
+ * @return int[]
+ */
+function fahar_theme_get_portfolio_search_boost_ids( $search ) {
+	$query       = fahar_theme_normalize_portfolio_search( (string) $search );
+	$query       = function_exists( 'mb_strtolower' ) ? mb_strtolower( $query ) : strtolower( $query );
+	$query_words = array_values( array_unique( array_filter( explode( ' ', $query ) ) ) );
+
+	if ( ! $query_words ) {
+		return array();
+	}
+
+	$best_group   = null;
+	$best_ratio   = 0.0;
+	$best_overlap = 0;
+
+	foreach ( fahar_theme_get_portfolio_search_boost_groups() as $group ) {
+		if ( ! is_array( $group ) || empty( $group['keywords'] ) || empty( $group['posts'] ) ) {
+			continue;
+		}
+
+		foreach ( (array) $group['keywords'] as $keyword ) {
+			$phrase = fahar_theme_normalize_portfolio_search( (string) $keyword );
+			$phrase = function_exists( 'mb_strtolower' ) ? mb_strtolower( $phrase ) : strtolower( $phrase );
+			$phrase_words = array_values( array_unique( array_filter( explode( ' ', $phrase ) ) ) );
+
+			if ( ! $phrase_words ) {
+				continue;
+			}
+
+			if ( 1 === count( $query_words ) ) {
+				// A one-word search only boosts on an exact one-word keyword.
+				if ( 1 !== count( $phrase_words ) || $phrase_words[0] !== $query_words[0] ) {
+					continue;
+				}
+
+				$overlap = 1;
+				$ratio   = 1.0;
+			} else {
+				$overlap = count( array_intersect( $query_words, $phrase_words ) );
+
+				if ( $overlap < 2 ) {
+					continue;
+				}
+
+				$ratio = $overlap / min( count( $query_words ), count( $phrase_words ) );
+			}
+
+			if ( $ratio > $best_ratio || ( $ratio === $best_ratio && $overlap > $best_overlap ) ) {
+				$best_ratio   = $ratio;
+				$best_overlap = $overlap;
+				$best_group   = $group;
+			}
+		}
+	}
+
+	if ( ! $best_group || $best_ratio < 0.6 ) {
+		return array();
+	}
+
+	static $ids_by_slug = array();
+
+	$post_type = fahar_theme_get_portfolio_post_type();
+	$ids       = array();
+
+	foreach ( (array) $best_group['posts'] as $slug ) {
+		$slug = trim( (string) $slug );
+
+		if ( '' === $slug ) {
+			continue;
+		}
+
+		if ( ! array_key_exists( $slug, $ids_by_slug ) ) {
+			$post = $post_type ? get_page_by_path( $slug, OBJECT, $post_type ) : null;
+			$ids_by_slug[ $slug ] = $post instanceof WP_Post && 'publish' === $post->post_status ? (int) $post->ID : 0;
+		}
+
+		if ( $ids_by_slug[ $slug ] ) {
+			$ids[] = $ids_by_slug[ $slug ];
+		}
+	}
+
+	return $ids;
 }
 
 /**
@@ -414,297 +756,6 @@ function fahar_theme_get_portfolio_lightbox_image_url( $post = null, $size = 'fu
 }
 
 /**
- * Normalize a usable absolute HTTP(S) URL.
- *
- * @internal
- * @param mixed $value Possible URL.
- * @return string
- */
-function fahar_theme_normalize_http_url( $value ) {
-	if ( ! is_string( $value ) ) {
-		return '';
-	}
-
-	$value = trim( $value );
-	$value = 0 === strpos( $value, '//' ) ? 'https:' . $value : $value;
-	$url   = esc_url_raw( $value, array( 'http', 'https' ) );
-	$parts = $url ? wp_parse_url( $url ) : false;
-
-	if ( ! is_array( $parts ) || empty( $parts['scheme'] ) || empty( $parts['host'] ) ) {
-		return '';
-	}
-
-	return in_array( strtolower( $parts['scheme'] ), array( 'http', 'https' ), true ) ? $url : '';
-}
-
-/**
- * Return the verified external URL for a Website portfolio item.
- *
- * @param int|WP_Post|null $post Post ID, post object, or current post.
- * @return string
- */
-function fahar_theme_get_portfolio_external_url( $post = null ) {
-	$post = fahar_theme_normalize_portfolio_post( $post );
-
-	if ( ! $post || 'website' !== fahar_theme_get_portfolio_type( $post ) ) {
-		return '';
-	}
-
-	$url = fahar_theme_normalize_http_url( fahar_theme_get_portfolio_meta_value( $post, 'external_url' ) );
-	$url = apply_filters( 'fahar_theme_portfolio_external_url', $url, $post );
-
-	return fahar_theme_normalize_http_url( $url );
-}
-
-/**
- * Determine whether a hostname is a domain or one of its subdomains.
- *
- * @internal
- * @param string $host   Hostname.
- * @param string $domain Domain to match.
- * @return bool
- */
-function fahar_theme_portfolio_host_matches( $host, $domain ) {
-	$host   = strtolower( trim( $host, '.' ) );
-	$domain = strtolower( trim( $domain, '.' ) );
-
-	$is_subdomain = strlen( $host ) > strlen( $domain )
-		&& '.' . $domain === substr( $host, -1 - strlen( $domain ) );
-
-	return $host === $domain || $is_subdomain;
-}
-
-/**
- * Detect a normalized video provider from a URL without remote requests.
- *
- * @internal
- * @param string $url HTTP(S) or protocol-relative URL.
- * @return string
- */
-function fahar_theme_detect_portfolio_video_provider( $url ) {
-	$url = trim( html_entity_decode( (string) $url, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
-
-	if ( 0 === strpos( $url, '//' ) ) {
-		$url = 'https:' . $url;
-	}
-
-	$parts = wp_parse_url( $url );
-	$host  = is_array( $parts ) && ! empty( $parts['host'] ) ? strtolower( $parts['host'] ) : '';
-
-	$is_youtube = fahar_theme_portfolio_host_matches( $host, 'youtube.com' )
-		|| fahar_theme_portfolio_host_matches( $host, 'youtu.be' )
-		|| fahar_theme_portfolio_host_matches( $host, 'youtube-nocookie.com' );
-
-	if ( $is_youtube ) {
-		return 'youtube';
-	}
-
-	if ( fahar_theme_portfolio_host_matches( $host, 'vimeo.com' ) ) {
-		return 'vimeo';
-	}
-
-	if ( fahar_theme_portfolio_host_matches( $host, 'aparat.com' ) ) {
-		return 'aparat';
-	}
-
-	$path      = is_array( $parts ) && isset( $parts['path'] ) ? $parts['path'] : '';
-	$extension = strtolower( pathinfo( $path, PATHINFO_EXTENSION ) );
-
-	return $extension && in_array( $extension, wp_get_video_extensions(), true ) ? 'self-hosted' : 'unknown';
-}
-
-/**
- * Extract an iframe source solely for provider classification.
- *
- * @internal
- * @param string $embed Raw, untrusted embed HTML.
- * @return string
- */
-function fahar_theme_get_portfolio_iframe_src( $embed ) {
-	if ( ! is_string( $embed ) || ! preg_match( '/<iframe\b(?<attributes>[^>]*)>/i', $embed, $iframe_match ) ) {
-		return '';
-	}
-
-	$attributes = isset( $iframe_match['attributes'] ) ? $iframe_match['attributes'] : '';
-
-	foreach ( array( 'src', 'data-src', 'data-lazy-src' ) as $attribute ) {
-		$pattern = '/(?:^|\s)' . preg_quote( $attribute, '/' ) . '\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s>]+))/i';
-
-		if ( ! preg_match( $pattern, $attributes, $matches ) ) {
-			continue;
-		}
-
-		foreach ( array( 1, 2, 3 ) as $index ) {
-			if ( ! empty( $matches[ $index ] ) ) {
-				$src = html_entity_decode( $matches[ $index ], ENT_QUOTES | ENT_HTML5, 'UTF-8' );
-				$src = 0 === strpos( $src, '//' ) ? 'https:' . $src : $src;
-
-				if ( fahar_theme_normalize_http_url( $src ) ) {
-					return $src;
-				}
-			}
-		}
-	}
-
-	return '';
-}
-
-/**
- * Normalize a stored video source without rendering or executing it.
- *
- * The returned array always contains type, provider, and value keys. Raw embed
- * and unknown legacy values remain untrusted data for a future media renderer.
- *
- * @param int|WP_Post|null $post Post ID, post object, or current post.
- * @return array{type:string,provider:string,value:mixed}
- */
-function fahar_theme_get_portfolio_video_source( $post = null ) {
-	$empty = array(
-		'type'     => 'none',
-		'provider' => 'none',
-		'value'    => '',
-	);
-	$post  = fahar_theme_normalize_portfolio_post( $post );
-
-	if ( ! $post ) {
-		return $empty;
-	}
-
-	$raw_value = fahar_theme_get_portfolio_meta_value( $post, 'video_source' );
-	$source    = $empty;
-
-	if ( is_string( $raw_value ) && '' !== trim( $raw_value ) ) {
-		$candidate = trim( $raw_value );
-		$url       = fahar_theme_normalize_http_url( $candidate );
-
-		if ( $url ) {
-			$source = array(
-				'type'     => 'url',
-				'provider' => fahar_theme_detect_portfolio_video_provider( $url ),
-				'value'    => $url,
-			);
-		} elseif ( preg_match( '/<\s*(?:iframe|embed|object|video|script)\b/i', $candidate ) ) {
-			$iframe_src = fahar_theme_get_portfolio_iframe_src( $raw_value );
-			$source     = array(
-				'type'     => 'embed',
-				'provider' => $iframe_src ? fahar_theme_detect_portfolio_video_provider( $iframe_src ) : 'unknown',
-				'value'    => $raw_value,
-			);
-		} else {
-			$source = array(
-				'type'     => 'unknown',
-				'provider' => 'unknown',
-				'value'    => $raw_value,
-			);
-		}
-	} elseif ( ! empty( $raw_value ) ) {
-		$source = array(
-			'type'     => 'unknown',
-			'provider' => 'unknown',
-			'value'    => $raw_value,
-		);
-	}
-
-	$source            = (array) apply_filters( 'fahar_theme_portfolio_video_source', $source, $post, $raw_value );
-	$allowed_types     = array( 'url', 'embed', 'unknown', 'none' );
-	$allowed_providers = array( 'youtube', 'vimeo', 'aparat', 'self-hosted', 'unknown', 'none' );
-	$type              = isset( $source['type'] ) ? sanitize_key( (string) $source['type'] ) : 'none';
-	$provider          = isset( $source['provider'] ) ? sanitize_key( (string) $source['provider'] ) : 'none';
-
-	if ( ! in_array( $type, $allowed_types, true ) || ! in_array( $provider, $allowed_providers, true ) ) {
-		return $empty;
-	}
-
-	if ( 'none' === $type ) {
-		return $empty;
-	}
-
-	$value = isset( $source['value'] ) ? $source['value'] : '';
-
-	if ( 'url' === $type ) {
-		$value = fahar_theme_normalize_http_url( $value );
-
-		if ( ! $value ) {
-			return $empty;
-		}
-
-		$provider = fahar_theme_detect_portfolio_video_provider( $value );
-	} elseif ( 'embed' === $type && ! is_string( $value ) ) {
-		return $empty;
-	}
-
-	return array(
-		'type'     => $type,
-		'provider' => $provider,
-		'value'    => $value,
-	);
-}
-
-/**
- * Return the intentional destination for a portfolio card.
- *
- * Image and Video items use their verified media source because the provider
- * excludes those items from normal WordPress single routing.
- *
- * @param int|WP_Post|null $post Post ID, post object, or current post.
- * @return array{url:string,kind:string,is_internal:bool,opens_new_tab:bool}
- */
-function fahar_theme_get_portfolio_destination( $post = null ) {
-	$empty = array(
-		'url'           => '',
-		'kind'          => 'none',
-		'is_internal'   => false,
-		'opens_new_tab' => false,
-	);
-	$post  = fahar_theme_normalize_portfolio_post( $post );
-
-	if ( ! $post ) {
-		return $empty;
-	}
-
-	$type        = fahar_theme_get_portfolio_type( $post );
-	$destination = $empty;
-
-	if ( 'single-page' === $type ) {
-		$permalink = get_permalink( $post );
-
-		if ( $permalink ) {
-			$destination['url']         = fahar_theme_normalize_http_url( $permalink );
-			$destination['kind']        = 'detail';
-			$destination['is_internal'] = true;
-		}
-	} elseif ( 'website' === $type ) {
-		$destination['url']           = fahar_theme_get_portfolio_external_url( $post );
-		$destination['kind']          = 'website';
-		$destination['opens_new_tab'] = 1 === absint( fahar_theme_get_portfolio_meta_value( $post, 'open_in_new_tab' ) );
-	} elseif ( 'image' === $type ) {
-		$destination['url']  = fahar_theme_get_portfolio_lightbox_image_url( $post, 'full' );
-		$destination['url']  = $destination['url'] ? $destination['url'] : fahar_theme_get_portfolio_cover_url( $post, 'full' );
-		$destination['kind'] = 'image';
-	} elseif ( 'video' === $type ) {
-		$source = fahar_theme_get_portfolio_video_source( $post );
-
-		if ( 'url' === $source['type'] && is_string( $source['value'] ) ) {
-			$destination['url'] = fahar_theme_normalize_http_url( $source['value'] );
-		} elseif (
-			'embed' === $source['type']
-			&& in_array( $source['provider'], array( 'youtube', 'vimeo', 'aparat' ), true )
-			&& is_string( $source['value'] )
-		) {
-			$destination['url'] = fahar_theme_normalize_http_url( fahar_theme_get_portfolio_iframe_src( $source['value'] ) );
-		}
-
-		$destination['kind'] = 'video';
-	}
-
-	if ( ! $destination['url'] ) {
-		return $empty;
-	}
-
-	return $destination;
-}
-
-/**
  * Return the verified portfolio taxonomy slugs.
  *
  * @return string[]
@@ -737,6 +788,7 @@ function fahar_theme_get_explore_filter_taxonomies() {
 		array(
 			'astra-portfolio-categories',
 			'astra-portfolio-tags',
+			'astra-portfolio-other-categories',
 		)
 	);
 	$taxonomies = array_values( array_unique( array_filter( array_map( 'sanitize_key', $taxonomies ) ) ) );
@@ -747,13 +799,14 @@ function fahar_theme_get_explore_filter_taxonomies() {
 /**
  * Return one verified visitor-facing Explore taxonomy by semantic role.
  *
- * @param string $role Either category or tag.
+ * @param string $role category, tag, or other (the provider's "other categories").
  * @return string
  */
 function fahar_theme_get_explore_filter_taxonomy( $role ) {
 	$mapping = array(
 		'category' => 'astra-portfolio-categories',
 		'tag'      => 'astra-portfolio-tags',
+		'other'    => 'astra-portfolio-other-categories',
 	);
 	$role    = sanitize_key( (string) $role );
 
@@ -767,17 +820,208 @@ function fahar_theme_get_explore_filter_taxonomy( $role ) {
 }
 
 /**
- * Return public portfolio tags used by published items in one category.
+ * Return a representative image attachment for a portfolio category.
  *
- * The bounded object query avoids exposing the global tag universe and keeps
- * the category-to-tag relationship inside the portfolio adapter boundary.
+ * Taxonomy-image plugins may store a local attachment ID in term meta. When
+ * none is available, the newest published portfolio cover supplies the card
+ * image without introducing a separate category-media system.
+ *
+ * A thumbnail chosen in the Customizer's carousel section wins over both.
+ *
+ * @param WP_Term|int $category     Portfolio category term or term ID.
+ * @param bool        $use_override Whether the Customizer thumbnail may answer.
+ * @return int
+ */
+function fahar_theme_get_portfolio_category_image_id( $category, $use_override = true ) {
+	$taxonomy  = fahar_theme_get_explore_filter_taxonomy( 'category' );
+	$post_type = fahar_theme_get_portfolio_post_type();
+	$category  = $category instanceof WP_Term
+		? $category
+		: ( $taxonomy ? get_term( absint( $category ), $taxonomy ) : null );
+
+	if ( ! $category instanceof WP_Term || $taxonomy !== $category->taxonomy || ! $post_type ) {
+		return 0;
+	}
+
+	$override = $use_override ? fahar_theme_get_carousel_term_image_id( 'portfolio', $category->term_id ) : 0;
+
+	if ( $override ) {
+		return $override;
+	}
+
+	static $image_ids             = array();
+	static $fallback_image_ids    = null;
+
+	if ( isset( $image_ids[ $category->term_id ] ) ) {
+		return $image_ids[ $category->term_id ];
+	}
+
+	$meta_keys = (array) apply_filters(
+		'fahar_theme_portfolio_category_image_meta_keys',
+		array( 'thumbnail_id', 'image_id', 'category_image_id', 'category-image-id', 'taxonomy_image_id', 'category_image', 'image' ),
+		$category
+	);
+	$image_id = 0;
+
+	foreach ( array_filter( array_map( 'sanitize_key', $meta_keys ) ) as $meta_key ) {
+		$image_id = fahar_theme_normalize_image_attachment_id( get_term_meta( $category->term_id, $meta_key, true ) );
+
+		if ( $image_id ) {
+			break;
+		}
+	}
+
+	if ( ! $image_id ) {
+		if ( null === $fallback_image_ids ) {
+			$fallback_image_ids = get_transient( 'fahar_theme_category_image_fallbacks' );
+		}
+
+		// ponytail: one site-wide map, rebuilt after any portfolio change; per-term keys if rebuilds get slow.
+		if ( ! is_array( $fallback_image_ids ) ) {
+			$fallback_image_ids = array();
+			$post_limit          = absint( apply_filters( 'fahar_theme_category_image_post_limit', 250 ) );
+			$post_limit          = min( 1000, max( 100, $post_limit ) );
+			$query               = fahar_theme_query_portfolios(
+				array(
+					'post_type'              => $post_type,
+					'post_status'            => 'publish',
+					'posts_per_page'         => $post_limit,
+					'fields'                 => 'ids',
+					'orderby'                => array( 'date' => 'DESC', 'ID' => 'DESC' ),
+					'no_found_rows'          => true,
+					'ignore_sticky_posts'    => true,
+					'update_post_meta_cache' => true,
+					'update_post_term_cache' => true,
+				)
+			);
+
+			foreach ( $query->posts as $portfolio_id ) {
+				$cover_id = fahar_theme_get_portfolio_cover_id( $portfolio_id );
+				$terms    = $cover_id ? get_the_terms( $portfolio_id, $taxonomy ) : array();
+
+				if ( ! $cover_id || is_wp_error( $terms ) || ! $terms ) {
+					continue;
+				}
+
+				foreach ( $terms as $term ) {
+					$term_path   = get_ancestors( $term->term_id, $taxonomy, 'taxonomy' );
+					$term_path[] = $term->term_id;
+
+					foreach ( array_map( 'absint', $term_path ) as $term_id ) {
+						if ( ! isset( $fallback_image_ids[ $term_id ] ) ) {
+							$fallback_image_ids[ $term_id ] = $cover_id;
+						}
+					}
+				}
+			}
+
+			set_transient( 'fahar_theme_category_image_fallbacks', $fallback_image_ids, DAY_IN_SECONDS );
+		}
+
+		$image_id = isset( $fallback_image_ids[ $category->term_id ] ) ? $fallback_image_ids[ $category->term_id ] : 0;
+
+		if ( ! $image_id ) {
+			$query = fahar_theme_query_portfolios(
+				array(
+					'post_type'              => $post_type,
+					'post_status'            => 'publish',
+					'posts_per_page'         => 1,
+					'fields'                 => 'ids',
+					'orderby'                => array( 'date' => 'DESC', 'ID' => 'DESC' ),
+					'no_found_rows'          => true,
+					'ignore_sticky_posts'    => true,
+					'update_post_meta_cache' => true,
+					'update_post_term_cache' => false,
+					'tax_query'              => array(
+						array(
+							'taxonomy'         => $taxonomy,
+							'field'            => 'term_id',
+							'terms'            => array( $category->term_id ),
+							'include_children' => true,
+						),
+					),
+				)
+			);
+			$image_id = $query->posts ? fahar_theme_get_portfolio_cover_id( $query->posts[0] ) : 0;
+		}
+	}
+
+	$image_id = fahar_theme_normalize_image_attachment_id(
+		apply_filters( 'fahar_theme_portfolio_category_image_id', $image_id, $category )
+	);
+	$image_ids[ $category->term_id ] = $image_id;
+
+	return $image_id;
+}
+
+/**
+ * Return a representative image attachment for any portfolio term.
+ *
+ * Categories already have their own resolver, with term meta and a cached
+ * site-wide fallback map behind it. Every other portfolio taxonomy falls back
+ * to the cover of the newest published item carrying the term.
+ *
+ * @param WP_Term $term Portfolio term.
+ * @return int
+ */
+function fahar_theme_get_portfolio_term_image_id( $term ) {
+	$post_type = fahar_theme_get_portfolio_post_type();
+
+	if ( ! $term instanceof WP_Term || ! $post_type ) {
+		return 0;
+	}
+
+	if ( fahar_theme_get_explore_filter_taxonomy( 'category' ) === $term->taxonomy ) {
+		return fahar_theme_get_portfolio_category_image_id( $term );
+	}
+
+	static $image_ids = array();
+	$key = $term->taxonomy . ':' . $term->term_id;
+
+	if ( ! isset( $image_ids[ $key ] ) ) {
+		$query = fahar_theme_query_portfolios(
+			array(
+				'post_type'              => $post_type,
+				'post_status'            => 'publish',
+				'posts_per_page'         => 1,
+				'fields'                 => 'ids',
+				'orderby'                => array( 'date' => 'DESC', 'ID' => 'DESC' ),
+				'no_found_rows'          => true,
+				'ignore_sticky_posts'    => true,
+				'update_post_meta_cache' => true,
+				'update_post_term_cache' => false,
+				'tax_query'              => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- Single bounded row.
+					array(
+						'taxonomy'         => $term->taxonomy,
+						'field'            => 'term_id',
+						'terms'            => array( $term->term_id ),
+						'include_children' => true,
+					),
+				),
+			)
+		);
+
+		$image_ids[ $key ] = $query->posts ? fahar_theme_get_portfolio_cover_id( $query->posts[0] ) : 0;
+	}
+
+	return $image_ids[ $key ];
+}
+
+/**
+ * Return the terms of one filter role used by published items in a category.
+ *
+ * Powers the "other categories" pills of a category view: only terms that
+ * actually occur inside the chosen category are offered, most used first, so
+ * every pill narrows the feed rather than emptying it. Results are cached as
+ * term IDs and flushed with the other portfolio caches.
  *
  * @param WP_Term|int $category Portfolio category term or term ID.
+ * @param string      $role     Filter role: other or tag.
  * @return WP_Term[]
  */
-function fahar_theme_get_contextual_portfolio_tags( $category ) {
+function fahar_theme_get_contextual_portfolio_terms( $category, $role = 'other' ) {
 	$category_taxonomy = fahar_theme_get_explore_filter_taxonomy( 'category' );
-	$tag_taxonomy      = fahar_theme_get_explore_filter_taxonomy( 'tag' );
+	$term_taxonomy     = fahar_theme_get_explore_filter_taxonomy( $role );
 	$category          = $category instanceof WP_Term
 		? $category
 		: ( $category_taxonomy ? get_term( absint( $category ), $category_taxonomy ) : null );
@@ -786,54 +1030,79 @@ function fahar_theme_get_contextual_portfolio_tags( $category ) {
 	if (
 		! $category instanceof WP_Term
 		|| $category_taxonomy !== $category->taxonomy
-		|| ! taxonomy_exists( $category_taxonomy )
-		|| ! taxonomy_exists( $tag_taxonomy )
+		|| ! $term_taxonomy
+		|| ! taxonomy_exists( $term_taxonomy )
 		|| ! $post_type
-		|| ! post_type_exists( $post_type )
-		|| ! is_object_in_taxonomy( $post_type, $category_taxonomy )
-		|| ! is_object_in_taxonomy( $post_type, $tag_taxonomy )
+		|| ! is_object_in_taxonomy( $post_type, $term_taxonomy )
 	) {
 		return array();
 	}
 
-	$post_limit = absint( apply_filters( 'fahar_theme_contextual_tag_post_limit', 1000 ) );
-	$post_limit = min( 2000, max( 100, $post_limit ) );
-	$query      = fahar_theme_query_portfolios(
-		array(
-			'post_type'              => $post_type,
-			'post_status'            => 'publish',
-			'posts_per_page'         => $post_limit,
-			'fields'                 => 'ids',
-			'no_found_rows'          => true,
-			'ignore_sticky_posts'    => true,
-			'update_post_meta_cache' => false,
-			'update_post_term_cache' => false,
-			'tax_query'              => array(
-				array(
-					'taxonomy' => $category_taxonomy,
-					'field'    => 'term_id',
-					'terms'    => array( $category->term_id ),
-				),
-			),
-		)
-	);
+	$cache = get_transient( 'fahar_theme_contextual_terms' );
+	$cache = is_array( $cache ) ? $cache : array();
+	$key   = $role . ':' . $category->term_id;
 
-	if ( ! $query->posts ) {
+	if ( ! isset( $cache[ $key ] ) ) {
+		$post_limit = absint( apply_filters( 'fahar_theme_contextual_tag_post_limit', 1000 ) );
+		$post_ids   = fahar_theme_query_portfolios(
+			array(
+				'post_type'              => $post_type,
+				'post_status'            => 'publish',
+				'posts_per_page'         => min( 2000, max( 100, $post_limit ) ),
+				'fields'                 => 'ids',
+				'no_found_rows'          => true,
+				'ignore_sticky_posts'    => true,
+				'update_post_meta_cache' => false,
+				'update_post_term_cache' => false,
+				'tax_query'              => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- Bounded, cached.
+					array(
+						'taxonomy' => $category_taxonomy,
+						'field'    => 'term_id',
+						'terms'    => array( $category->term_id ),
+					),
+				),
+			)
+		)->posts;
+		$term_ids   = $post_ids ? get_terms(
+			array(
+				'taxonomy'   => $term_taxonomy,
+				'object_ids' => array_map( 'absint', $post_ids ),
+				'hide_empty' => true,
+				'fields'     => 'ids',
+				'orderby'    => 'count',
+				'order'      => 'DESC',
+				'number'     => 60,
+			)
+		) : array();
+
+		$cache[ $key ] = is_wp_error( $term_ids ) ? array() : array_map( 'absint', $term_ids );
+		set_transient( 'fahar_theme_contextual_terms', $cache, DAY_IN_SECONDS );
+	}
+
+	if ( ! $cache[ $key ] ) {
 		return array();
 	}
 
 	$terms = get_terms(
 		array(
-			'taxonomy'   => $tag_taxonomy,
-			'object_ids' => array_map( 'absint', $query->posts ),
-			'hide_empty' => true,
-			'orderby'    => 'name',
-			'order'      => 'ASC',
-			'number'     => 100,
+			'taxonomy'   => $term_taxonomy,
+			'include'    => $cache[ $key ],
+			'orderby'    => 'include',
+			'hide_empty' => false,
 		)
 	);
 
 	return is_wp_error( $terms ) ? array() : array_values( $terms );
+}
+
+/**
+ * Return public portfolio tags used by published items in one category.
+ *
+ * @param WP_Term|int $category Portfolio category term or term ID.
+ * @return WP_Term[]
+ */
+function fahar_theme_get_contextual_portfolio_tags( $category ) {
+	return fahar_theme_get_contextual_portfolio_terms( $category, 'tag' );
 }
 
 /**
@@ -914,9 +1183,13 @@ function fahar_theme_get_portfolio_page_slug() {
  * @return bool
  */
 function fahar_theme_is_portfolio_explore() {
-	$page_id = fahar_theme_get_portfolio_page_id();
-	$slug    = fahar_theme_get_portfolio_page_slug();
-	$match   = is_page_template( 'templates/page-portfolios.php' );
+	$page_id  = fahar_theme_get_portfolio_page_id();
+	$slug     = fahar_theme_get_portfolio_page_slug();
+	$taxonomy = fahar_theme_get_explore_filter_taxonomy( 'category' );
+
+	// A category archive is Explore with a filter applied, so it counts too.
+	$match = is_page_template( 'templates/page-portfolios.php' )
+		|| ( $taxonomy && is_tax( $taxonomy ) );
 
 	if ( $page_id ) {
 		$match = $match || is_page( $page_id );

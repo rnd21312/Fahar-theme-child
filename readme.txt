@@ -2,8 +2,8 @@
 
 Requires at least: 5.9
 Requires PHP: 7.4
-Stable tag: 1.0.0
-Version: 1.0.0
+Stable tag: 1.24.3
+Version: 1.24.3
 License: GNU General Public License v3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 Tags: portfolio, rtl-language-support, translation-ready, featured-images

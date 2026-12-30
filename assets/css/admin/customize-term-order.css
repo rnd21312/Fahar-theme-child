@@ -1,0 +1,149 @@
+/* Customizer: sortable carousel category list. */
+.fahar-term-order {
+	margin: 8px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.fahar-term-order__item {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 0 0 4px;
+	padding: 6px 8px;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+	background: #fff;
+}
+
+.fahar-term-order__item.ui-sortable-helper {
+	box-shadow: 0 4px 12px rgb(0 0 0 / 15%);
+}
+
+.fahar-term-order__item.ui-sortable-placeholder {
+	visibility: visible !important;
+	border-style: dashed;
+	background: #f0f0f1;
+}
+
+.fahar-term-order__item.is-disabled .fahar-term-order__name,
+.fahar-term-order__item.is-disabled .fahar-term-order__count {
+	opacity: 0.5;
+}
+
+.fahar-term-order__handle {
+	flex: 0 0 auto;
+	color: #787c82;
+	cursor: grab;
+}
+
+.fahar-term-order__item.ui-sortable-helper .fahar-term-order__handle {
+	cursor: grabbing;
+}
+
+.fahar-term-order__label {
+	display: flex;
+	flex: 1 1 auto;
+	align-items: center;
+	gap: 6px;
+	min-inline-size: 0;
+}
+
+.fahar-term-order__name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.fahar-term-order__count {
+	flex: 0 0 auto;
+	color: #787c82;
+}
+
+.fahar-term-order__move.button-link {
+	flex: 0 0 auto;
+	color: #50575e;
+}
+
+.fahar-term-order__item:first-child .fahar-term-order__move[data-direction="up"],
+.fahar-term-order__item:last-child .fahar-term-order__move[data-direction="down"] {
+	visibility: hidden;
+}
+
+/* Thumbnail: the chosen image at full strength, the automatic one dimmed. */
+.fahar-term-order__thumb {
+	position: relative;
+	flex: 0 0 auto;
+}
+
+.fahar-term-order__pick {
+	position: relative;
+	display: grid;
+	place-items: center;
+	inline-size: 32px;
+	block-size: 32px;
+	padding: 0;
+	overflow: hidden;
+	border: 1px dashed #c3c4c7;
+	border-radius: 50%;
+	background: #f6f7f7;
+	color: #787c82;
+	cursor: pointer;
+}
+
+.fahar-term-order__pick:focus-visible {
+	outline: 2px solid #2271b1;
+	outline-offset: 1px;
+}
+
+.fahar-term-order__pick img {
+	position: absolute;
+	inset: 0;
+	inline-size: 100%;
+	block-size: 100%;
+	object-fit: cover;
+	opacity: 0.45;
+}
+
+.fahar-term-order__pick img[hidden] {
+	display: none;
+}
+
+.fahar-term-order__item.has-image .fahar-term-order__pick {
+	border-style: solid;
+	border-color: #2271b1;
+}
+
+.fahar-term-order__item.has-image .fahar-term-order__pick img {
+	opacity: 1;
+}
+
+.fahar-term-order__item.has-image .fahar-term-order__pick .dashicons {
+	visibility: hidden;
+}
+
+.fahar-term-order__clear {
+	position: absolute;
+	inset-block-start: -6px;
+	inset-inline-end: -6px;
+	display: none;
+	place-items: center;
+	inline-size: 16px;
+	block-size: 16px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: #d63638;
+	color: #fff;
+	cursor: pointer;
+}
+
+.fahar-term-order__clear .dashicons {
+	inline-size: 14px;
+	block-size: 14px;
+	font-size: 14px;
+}
+
+.fahar-term-order__item.has-image .fahar-term-order__clear {
+	display: grid;
+}

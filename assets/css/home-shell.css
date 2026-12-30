@@ -1,0 +1,29 @@
+/**
+ * The part of Elementor's container rules the home page relies on.
+ * The page's own rules are in home-legacy.css.
+ */
+
+.elementor .e-con {
+	position: relative;
+	display: var(--display, flex);
+	flex-direction: var(--flex-direction, column);
+	align-items: var(--align-items, stretch);
+	justify-content: var(--justify-content, flex-start);
+	gap: var(--gap, 20px);
+	padding: var(--padding-top, 10px) var(--padding-right, 10px) var(--padding-bottom, 10px) var(--padding-left, 10px);
+	inline-size: var(--width, 100%);
+	min-inline-size: 0;
+	z-index: var(--z-index, auto);
+	box-sizing: border-box;
+}
+
+.elementor .e-con > .elementor-element {
+	position: relative;
+	inline-size: var(--container-widget-width, 100%);
+	max-inline-size: 100%;
+	flex-shrink: 0;
+}
+
+.elementor .elementor-widget-container {
+	position: relative;
+}
