@@ -15,40 +15,57 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @return void
  */
 function fahar_theme_enqueue_assets() {
+	/*
+	 * The child style.css holds only the theme header, so it is not enqueued.
+	 * liquid-glass.css is the one glass material every view shares; base.css
+	 * carries tokens, base layers, components and the bottom navigation; each
+	 * view then adds at most one stylesheet and one script.
+	 */
 	wp_enqueue_style(
-		'fahar-theme-style',
-		get_stylesheet_uri(),
-		array( 'hello-elementor-theme-style' ),
-		fahar_theme_asset_version( 'style.css' )
+		'fahar-theme-liquid-glass',
+		fahar_theme_asset_uri( 'assets/css/liquid-glass.css' ),
+		array(),
+		fahar_theme_asset_version( 'assets/css/liquid-glass.css' )
 	);
+	wp_enqueue_style(
+		'fahar-theme-base',
+		fahar_theme_asset_uri( 'assets/css/base.css' ),
+		array( 'fahar-theme-liquid-glass' ),
+		fahar_theme_asset_version( 'assets/css/base.css' )
+	);
+	fahar_theme_enqueue_script_asset( 'liquid-glass' );
+	fahar_theme_enqueue_script_asset( 'page-loading' );
+	// Before every view script: they read the view signal it creates (window.faharApp).
+	fahar_theme_enqueue_script_asset( 'app-shell' );
 
-	$global_styles = array( 'tokens', 'reset', 'globals', 'typography', 'layout', 'components', 'elementor', 'utilities' );
-	$dependency    = 'fahar-theme-style';
-
-	foreach ( $global_styles as $stylesheet ) {
-		$handle = 'fahar-theme-' . $stylesheet;
-		$path   = 'assets/css/' . $stylesheet . '.css';
-		wp_enqueue_style( $handle, fahar_theme_asset_uri( $path ), array( $dependency ), fahar_theme_asset_version( $path ) );
-		$dependency = $handle;
+	// The tab bar's sliding lens and contact dialog; the bar itself works without it.
+	if ( fahar_theme_should_show_mobile_navigation() ) {
+		fahar_theme_enqueue_script_asset( 'mobile-nav' );
 	}
 
 	if ( apply_filters( 'fahar_theme_load_header_assets', false ) ) {
-		fahar_theme_enqueue_style_asset( 'header' );
+		fahar_theme_enqueue_component_assets( 'header', 'header' );
 	}
 
-	if ( apply_filters( 'fahar_theme_load_footer_assets', false ) ) {
-		fahar_theme_enqueue_style_asset( 'footer' );
-	}
+	// Explore, the blog feed and a case study's "more like this" grid all share the feed assets.
+	// A video-only project opens on the watch page, which has its own list and needs neither.
+	$is_watch = fahar_theme_is_portfolio_watch();
 
-	if ( fahar_theme_should_show_mobile_navigation() ) {
-		fahar_theme_enqueue_style_asset( 'mobile-nav' );
-	}
-
-	if ( fahar_theme_is_portfolio_explore() ) {
-		fahar_theme_enqueue_style_asset( 'portfolio-card' );
+	if ( fahar_theme_is_portfolio_explore() || fahar_theme_is_blog_archive() || ( fahar_theme_is_portfolio_item() && ! $is_watch ) ) {
 		fahar_theme_enqueue_component_assets( 'portfolio-explore', 'portfolio-explore' );
 	}
 
+	if ( fahar_theme_is_portfolio_item() && ! $is_watch ) {
+		fahar_theme_enqueue_component_assets( 'case-study', 'case-study' );
+	}
+
+	if ( $is_watch ) {
+		fahar_theme_enqueue_component_assets( 'watch', 'watch' );
+	}
+
+	if ( fahar_theme_is_blog_article() ) {
+		fahar_theme_enqueue_component_assets( 'blog-single', 'blog-single' );
+	}
 }
 add_action( 'wp_enqueue_scripts', 'fahar_theme_enqueue_assets', 20 );
 
@@ -76,7 +93,7 @@ function fahar_theme_enqueue_style_asset( $style_name ) {
 	wp_enqueue_style(
 		'fahar-theme-' . sanitize_key( $style_name ),
 		fahar_theme_asset_uri( $style_path ),
-		array( 'fahar-theme-utilities' ),
+		array( 'fahar-theme-base' ),
 		fahar_theme_asset_version( $style_path )
 	);
 }

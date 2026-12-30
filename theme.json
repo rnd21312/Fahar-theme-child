@@ -15,27 +15,34 @@
 				{
 					"slug": "fahar-background",
 					"name": "Fahar Background",
-					"color": "var(--fahar-color-bg)"
+					"color": "#0a0a0b"
 				},
 				{
 					"slug": "fahar-surface",
 					"name": "Fahar Surface",
-					"color": "var(--fahar-color-surface)"
+					"color": "#111214"
 				},
 				{
 					"slug": "fahar-text",
 					"name": "Fahar Text",
-					"color": "var(--fahar-color-text)"
+					"color": "#f5f5f5"
 				},
 				{
 					"slug": "fahar-accent",
 					"name": "Fahar Accent",
-					"color": "var(--fahar-color-accent)"
+					"color": "#d6a84b"
 				}
 			]
 		},
 		"spacing": {
-			"units": ["px", "em", "rem", "%", "vw", "vh"]
+			"units": [
+				"px",
+				"em",
+				"rem",
+				"%",
+				"vw",
+				"vh"
+			]
 		},
 		"typography": {
 			"fluid": true,

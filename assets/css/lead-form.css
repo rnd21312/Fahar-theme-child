@@ -1,0 +1,183 @@
+/**
+ * Consultation form ([fahar_lead_form], inc/leads.php).
+ *
+ * Field rules are doubled on purpose: the Elementor kit styles bare inputs,
+ * textareas and buttons at up to (0,3,1) and loads after the theme.
+ */
+
+.fahar-lead {
+	display: grid;
+	gap: var(--fahar-space-4);
+	inline-size: 100%;
+	max-inline-size: 40rem;
+	margin-inline: auto;
+	color: var(--fahar-color-text-secondary);
+	text-align: start;
+}
+
+.fahar-lead__title {
+	margin: 0;
+	color: var(--fahar-color-text);
+	font-size: var(--fahar-text-heading-4);
+	font-weight: var(--fahar-weight-bold);
+}
+
+.fahar-lead__text {
+	margin: 0;
+}
+
+.fahar-lead__form {
+	display: grid;
+	gap: var(--fahar-space-4);
+	margin: 0;
+}
+
+.fahar-lead__row {
+	display: grid;
+	gap: var(--fahar-space-4);
+}
+
+.fahar-lead__field {
+	display: grid;
+	gap: var(--fahar-space-2);
+	min-inline-size: 0;
+}
+
+.fahar-lead__label {
+	color: var(--fahar-color-text-secondary);
+	font-size: var(--fahar-text-body-sm);
+	font-weight: var(--fahar-weight-medium);
+}
+
+.fahar-lead__req {
+	color: var(--fahar-color-accent);
+}
+
+.fahar-lead.fahar-lead .fahar-lead__input.fahar-lead__input {
+	box-sizing: border-box;
+	inline-size: 100%;
+	min-block-size: 3rem;
+	margin: 0;
+	padding: var(--fahar-space-3) var(--fahar-space-4);
+	border: 1px solid var(--fahar-color-border-strong);
+	border-radius: var(--fahar-radius-lg);
+	background: var(--fahar-color-surface);
+	box-shadow: none;
+	color: var(--fahar-color-text);
+	caret-color: var(--fahar-color-accent);
+	font-family: inherit;
+	/* 16px stops iOS zooming the page when the field is focused. */
+	font-size: 1rem;
+	line-height: var(--fahar-line-height-tight);
+}
+
+.fahar-lead.fahar-lead .fahar-lead__input.fahar-lead__input:focus {
+	border-color: var(--fahar-color-accent);
+	background: var(--fahar-color-surface-elevated);
+	outline: var(--fahar-focus-ring-width) solid var(--fahar-color-focus);
+	outline-offset: 2px;
+}
+
+.fahar-lead.fahar-lead .fahar-lead__input.fahar-lead__input::placeholder {
+	color: var(--fahar-color-text-muted);
+	opacity: 1;
+}
+
+.fahar-lead.fahar-lead .fahar-lead__input--area.fahar-lead__input--area {
+	min-block-size: 6rem;
+	resize: vertical;
+}
+
+.fahar-lead__actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--fahar-space-3) var(--fahar-space-5);
+}
+
+.fahar-lead.fahar-lead .fahar-lead__submit.fahar-lead__submit {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-block-size: 3rem;
+	margin: 0;
+	padding: var(--fahar-space-3) var(--fahar-space-6);
+	border: 0;
+	border-radius: var(--fahar-radius-pill);
+	background: linear-gradient(180deg, var(--fahar-color-accent-hover), var(--fahar-color-accent));
+	box-shadow: inset 0 1px 0 var(--fahar-highlight), var(--fahar-shadow-medium);
+	color: var(--fahar-color-accent-contrast);
+	font-family: inherit;
+	font-size: var(--fahar-text-body);
+	font-weight: var(--fahar-weight-bold);
+	line-height: var(--fahar-line-height-tight);
+	text-transform: none;
+	cursor: pointer;
+	transition: background-color var(--fahar-motion-fast) var(--fahar-ease-standard), transform var(--fahar-motion-normal) var(--fahar-ease-spring);
+}
+
+.fahar-lead.fahar-lead .fahar-lead__submit.fahar-lead__submit:hover {
+	background: var(--fahar-color-accent-hover);
+	color: var(--fahar-color-accent-contrast);
+}
+
+.fahar-lead.fahar-lead .fahar-lead__submit.fahar-lead__submit:active {
+	background: var(--fahar-color-accent-active);
+	transform: scale(0.97);
+}
+
+.fahar-lead.fahar-lead .fahar-lead__submit.fahar-lead__submit:focus-visible {
+	outline: var(--fahar-focus-ring-width) solid var(--fahar-color-focus);
+	outline-offset: var(--fahar-focus-ring-offset);
+}
+
+/* Scoped: the Elementor kit colours bare links at (0,1,1). */
+.fahar-lead a.fahar-lead__call {
+	color: var(--fahar-color-text-secondary);
+	text-decoration: none;
+}
+
+.fahar-lead a.fahar-lead__call:hover {
+	color: var(--fahar-color-accent);
+}
+
+.fahar-lead__notice {
+	margin: 0;
+	padding: var(--fahar-space-3) var(--fahar-space-4);
+	border: 1px solid currentcolor;
+	border-radius: var(--fahar-radius-lg);
+}
+
+.fahar-lead__notice.is-ok {
+	color: var(--fahar-color-accent);
+}
+
+.fahar-lead__notice.is-error {
+	color: var(--fahar-color-error);
+}
+
+/* The honeypot: off screen for people, still a field for bots. */
+.fahar-lead__trap {
+	position: absolute;
+	inline-size: 1px;
+	block-size: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+@media (min-width: 40rem) {
+	.fahar-lead__row {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.fahar-lead.fahar-lead .fahar-lead__submit.fahar-lead__submit {
+		transition: none;
+	}
+
+	.fahar-lead.fahar-lead .fahar-lead__submit.fahar-lead__submit:active {
+		transform: none;
+	}
+}

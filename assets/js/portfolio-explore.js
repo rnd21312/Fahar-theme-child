@@ -1,19 +1,171 @@
-/** Progressive masonry, filtering, and loading behavior for Fahar Explore. */
+/**
+ * Progressive masonry, filtering, and loading behavior for Fahar feeds.
+ *
+ * Explore and the blog archive share this loader. The grid a feed paginates is
+ * marked `data-fahar-feed-grid`; masonry is a separate opt-in, so the blog can
+ * use the same progressive loading with a uniform grid.
+ */
 (() => {
 	'use strict';
 
 	const gridSelector = '[data-fahar-masonry]';
+	const feedGridSelector = '[data-fahar-feed-grid]';
+	const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 	const cardSelector = '.fahar-portfolio-card';
 	const exploreSelector = '[data-fahar-explore]';
-	const filterRootSelector = '[data-fahar-filter-root]';
 	const searchRootSelector = '[data-fahar-search-suggest]';
 	const infiniteFeedSelector = '[data-fahar-infinite-feed]';
-	const focusableSelector = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 	const initializedGrids = new WeakSet();
 	const resizeObservers = new WeakMap();
 	const masonryControllers = new WeakMap();
 
+	/*
+	 * Page-wide listeners end with their view: the page shell (app-shell.js)
+	 * aborts its signal when it swaps in the next page, so a later view never
+	 * inherits them.
+	 */
+	const viewSignal = () => (window.faharApp ? window.faharApp.signal : undefined);
+	const listen = (target, type, handler, options = {}) => {
+		const signal = viewSignal();
+
+		target.addEventListener(type, handler, signal ? { ...options, signal } : options);
+	};
+
 	const getCards = (grid) => Array.from(grid.children).filter((child) => child.matches(cardSelector));
+
+	/**
+	 * Clear a card's skeleton once its image has loaded (or failed, so the
+	 * placeholder never shimmers forever). CSS fades the image in.
+	 */
+	const markCardLoaded = (card) => {
+		const media = card.querySelector('.fahar-portfolio-card__media');
+
+		if (!media || media.classList.contains('is-loaded')) {
+			return;
+		}
+
+		const image = media.querySelector('img');
+		const done = () => media.classList.add('is-loaded');
+
+		if (!image || (image.complete && image.naturalWidth)) {
+			done();
+			return;
+		}
+
+		image.addEventListener('load', done, { once: true });
+		image.addEventListener('error', done, { once: true });
+	};
+
+	/**
+	 * Swap an image that fails to load for its frame's placeholder, so a dead
+	 * link reads as "no picture" rather than a broken glyph or an empty box.
+	 * A suggestion thumbnail is replaced outright; other frames keep the image
+	 * element and show the placeholder surface behind it.
+	 */
+	const imageFrameSelector = '.fahar-portfolio-card__media, .fahar-cs-media__slide, .fahar-chip__media';
+
+	const markImageFailed = (image) => {
+		if (image.matches('.fahar-search-suggestion__thumbnail')) {
+			const placeholder = document.createElement('span');
+			placeholder.className = 'fahar-search-suggestion__placeholder';
+			placeholder.setAttribute('aria-hidden', 'true');
+			image.replaceWith(placeholder);
+			return;
+		}
+
+		const frame = image.closest(imageFrameSelector);
+
+		if (frame) {
+			frame.classList.add('is-failed', 'is-loaded');
+		}
+	};
+
+	// `error` does not bubble, so it is caught on the way down.
+	document.addEventListener('error', (event) => {
+		if (event.target instanceof HTMLImageElement) {
+			markImageFailed(event.target);
+		}
+	}, true);
+
+	/**
+	 * Keep the side panel clear of whatever floats at the bottom of the screen.
+	 *
+	 * The site's call button and the tab bar are fixed, so the panel is capped
+	 * at the distance to the topmost of them rather than to the viewport edge.
+	 */
+	const initializeSidePanel = () => {
+		const panel = document.querySelector('[data-fahar-side-panel]');
+
+		if (!panel) {
+			return null;
+		}
+
+		const floaters = Array.from(document.querySelectorAll('.glass-calltrap, #glassCalltrapLink, .fahar-mobile-nav'));
+		let lastSpace = -1;
+
+		return () => {
+			if (!panel.offsetParent) {
+				return;
+			}
+
+			const limit = floaters.reduce((lowest, floater) => {
+				const top = floater.getBoundingClientRect().top;
+
+				return top > 0 && top < lowest ? top : lowest;
+			}, window.innerHeight);
+			const space = Math.max(200, Math.round(limit - panel.getBoundingClientRect().top - 16));
+
+			if (space !== lastSpace) {
+				lastSpace = space;
+				panel.style.setProperty('--fahar-panel-space', `${space}px`);
+			}
+		};
+	};
+
+	/**
+	 * Open a card like an app screen: a skeleton of the case study appears the
+	 * instant the card is tapped, while the browser fetches the page.
+	 */
+	const initializePageSkeleton = () => {
+		let skeleton = null;
+
+		listen(document, 'click', (event) => {
+			const link = event.target instanceof Element ? event.target.closest('a.fahar-portfolio-card__link') : null;
+
+			if (
+				!link
+				|| event.defaultPrevented
+				|| 0 !== event.button
+				|| event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
+				|| (link.target && '_self' !== link.target)
+				|| new URL(link.href, window.location.href).origin !== window.location.origin
+				|| link.closest('[data-fahar-blog-feed]')
+			) {
+				return;
+			}
+
+			if (!skeleton) {
+				skeleton = document.createElement('div');
+				skeleton.className = 'fahar-page-skeleton';
+				skeleton.setAttribute('aria-hidden', 'true');
+				skeleton.innerHTML = '<span class="fahar-skeleton fahar-page-skeleton__media"></span>'
+					+ '<span class="fahar-page-skeleton__body">'
+					+ '<span class="fahar-skeleton fahar-page-skeleton__line"></span>'
+					+ '<span class="fahar-skeleton fahar-page-skeleton__line"></span>'
+					+ '<span class="fahar-skeleton fahar-page-skeleton__line"></span>'
+					+ '</span>';
+			}
+
+			document.body.append(skeleton);
+		});
+
+		// Coming back from the case study restores this page from the back/forward cache.
+		listen(window, 'pageshow', () => {
+			if (skeleton) {
+				skeleton.remove();
+			}
+		});
+	};
 
 	const initializeGrid = (grid) => {
 		if (initializedGrids.has(grid)) {
@@ -114,7 +266,7 @@
 		} else {
 			let resizeTimer = 0;
 
-			window.addEventListener('resize', () => {
+			listen(window, 'resize', () => {
 				window.clearTimeout(resizeTimer);
 				resizeTimer = window.setTimeout(scheduleLayout, 120);
 			}, { passive: true });
@@ -147,7 +299,7 @@
 
 	const initializeInfiniteFeed = (explore) => {
 		const feed = explore.querySelector(infiniteFeedSelector);
-		const grid = feed ? feed.querySelector(gridSelector) : null;
+		const grid = feed ? feed.querySelector(feedGridSelector) : null;
 		const controls = feed ? feed.querySelector('[data-fahar-load-controls]') : null;
 		const link = controls ? controls.querySelector('[data-fahar-load-more]') : null;
 
@@ -155,7 +307,7 @@
 			return null;
 		}
 
-		const masonry = initializeGrid(grid);
+		const masonry = grid.matches(gridSelector) ? initializeGrid(grid) : null;
 		const status = controls.querySelector('[data-fahar-load-status]');
 		const initialLocation = window.location.href;
 		const loadMoreLabel = link ? link.textContent : '';
@@ -169,6 +321,7 @@
 
 		const registerPageCards = (cards, page) => {
 			cards.forEach((card) => {
+				markCardLoaded(card);
 				card.dataset.faharPortfolioPage = String(page);
 				const portfolioId = card.dataset.faharPortfolioId;
 
@@ -206,7 +359,7 @@
 			}
 
 			const requestUrl = new URL(nextUrl, window.location.href);
-			requestUrl.searchParams.set('fahar_explore_partial', '1');
+			requestUrl.searchParams.set('fahar_partial', '1');
 			controller = 'AbortController' in window ? new window.AbortController() : null;
 			feed.classList.remove('has-error');
 			feed.classList.add('is-loading');
@@ -254,16 +407,16 @@
 				if (responseHasMore) {
 					const parsedNextUrl = new URL(responseNextUrl, window.location.href);
 					const exploreUrl = new URL(initialLocation);
-					const stateKeys = ['portfolio_search', 'portfolio_category', 'portfolio_tag'];
+					const stateKeys = ['portfolio_search', 'portfolio_category', 'portfolio_tag', 'portfolio_other', 'portfolio_sort'];
 					const hasMatchingState = stateKeys.every((key) => parsedNextUrl.searchParams.get(key) === exploreUrl.searchParams.get(key));
 
 					if (
 						parsedNextUrl.origin !== window.location.origin
 						|| parsedNextUrl.pathname.replace(/\/+$/, '') !== exploreUrl.pathname.replace(/\/+$/, '')
 						|| !hasMatchingState
-						|| Number.parseInt(parsedNextUrl.searchParams.get('portfolio_page') || '', 10) !== page + 1
+						|| Number.parseInt(parsedNextUrl.searchParams.get('fahar_page') || '', 10) !== page + 1
 					) {
-						throw new Error('Invalid Explore next URL');
+						throw new Error('Invalid feed next URL');
 					}
 
 					validatedNextUrl = parsedNextUrl.href;
@@ -356,7 +509,8 @@
 			}
 		});
 		explore.addEventListener('submit', abortPendingRequest);
-		window.addEventListener('pagehide', abortPendingRequest, { once: true });
+		listen(window, 'pagehide', abortPendingRequest, { once: true });
+		viewSignal()?.addEventListener('abort', abortPendingRequest, { once: true });
 
 		if (link) {
 			feed.classList.add('is-enhanced');
@@ -455,6 +609,10 @@
 				const title = document.createElement('span');
 
 				option.className = 'fahar-search-suggestion';
+				// Destinations (a category, a sub-category) read differently from one project.
+				if (item.is_term) {
+					option.classList.add('fahar-search-suggestion--term');
+				}
 				option.setAttribute('role', 'none');
 				link.className = 'fahar-search-suggestion__link';
 				link.href = destination.href;
@@ -526,7 +684,7 @@
 			try {
 				const url = new URL(endpoint, window.location.href);
 				url.searchParams.set('search', query);
-				url.searchParams.set('limit', '6');
+				url.searchParams.set('limit', '10');
 
 				const response = await window.fetch(url.href, {
 					headers: { Accept: 'application/json' },
@@ -606,7 +764,7 @@
 			}, 0);
 		});
 
-		document.addEventListener('pointerdown', (event) => {
+		listen(document, 'pointerdown', (event) => {
 			if (!(event.target instanceof Node) || root.contains(event.target)) {
 				return;
 			}
@@ -628,152 +786,146 @@
 		});
 	};
 
-	const initializeFilterSurface = (root) => {
-		const trigger = root.querySelector('[data-fahar-filter-trigger]');
-		const disclosure = root.querySelector('[data-fahar-filter-disclosure]');
-		const panel = root.querySelector('[data-fahar-filter-panel]');
-		const closeButton = root.querySelector('[data-fahar-filter-close]');
+	/**
+	 * Let a pointer user page through the category strip.
+	 *
+	 * Touch simply swipes it, so the arrows only appear once the strip is
+	 * actually wider than its container.
+	 */
+	const initializeCategoryCarousel = (carousel) => {
+		const track = carousel.querySelector('[data-fahar-carousel-track]');
+		const previous = carousel.querySelector('[data-fahar-carousel-prev]');
+		const next = carousel.querySelector('[data-fahar-carousel-next]');
 
-		if (!trigger || !disclosure || !panel || !closeButton) {
+		if (!track || !previous || !next) {
 			return;
 		}
 
-		const mobileQuery = window.matchMedia('(max-width: 63.999rem)');
-		root.classList.add('is-enhanced');
+		const sync = () => {
+			// scrollLeft runs negative in RTL, so distances are compared as magnitudes.
+			const maxScroll = track.scrollWidth - track.clientWidth;
+			const position = Math.abs(track.scrollLeft);
+			const overflows = maxScroll > 1;
 
-		const getFocusableElements = () => Array.from(panel.querySelectorAll(focusableSelector))
-			.filter((element) => !element.hidden && element.getClientRects().length > 0);
-
-		const syncOpenState = () => {
-			const isOpen = disclosure.open;
-
-			trigger.setAttribute('aria-expanded', String(isOpen));
-			root.classList.toggle('is-open', isOpen);
-			document.body.classList.toggle('fahar-filter-surface-open', mobileQuery.matches && isOpen);
+			previous.hidden = !overflows;
+			next.hidden = !overflows;
+			previous.disabled = position <= 1;
+			next.disabled = position >= maxScroll - 1;
 		};
 
-		const closePanel = (restoreFocus = true) => {
-			if (!mobileQuery.matches || !disclosure.open) {
-				return;
-			}
+		const step = (direction) => {
+			const isRtl = 'rtl' === window.getComputedStyle(track).direction;
+			const distance = track.clientWidth * 0.8 * direction * (isRtl ? -1 : 1);
 
-			disclosure.open = false;
-			syncOpenState();
-
-			if (restoreFocus) {
-				trigger.focus({ preventScroll: true });
-			}
+			track.scrollBy({ left: distance, behavior: reducedMotion.matches ? 'auto' : 'smooth' });
 		};
 
-		const openPanel = () => {
-			if (!mobileQuery.matches || disclosure.open) {
-				return;
-			}
+		previous.addEventListener('click', () => step(-1));
+		next.addEventListener('click', () => step(1));
+		track.addEventListener('scroll', sync, { passive: true });
+		listen(window, 'resize', sync, { passive: true });
+		sync();
+	};
 
-			disclosure.open = true;
-			syncOpenState();
-			if (mobileQuery.matches) {
-				window.requestAnimationFrame(() => closeButton.focus({ preventScroll: true }));
-			}
-		};
+	/**
+	 * On the discovery feeds the site header belongs to the top of the page only.
+	 *
+	 * It is not a scroll-direction header: scrolling up does not bring it back.
+	 * The visitor gets it at the very top of the document and nowhere else, so
+	 * the feed keeps the full viewport once they have started browsing. State is
+	 * therefore a pure function of scroll position — nothing to debounce, and no
+	 * direction to track.
+	 */
+	const initializeCollapsingHeader = () => {
+		const body = document.body;
 
-		trigger.addEventListener('click', () => {
-			if (!mobileQuery.matches) {
-				return;
-			}
-
-			if (disclosure.open) {
-				closePanel();
-			} else {
-				openPanel();
-			}
-		});
-
-		closeButton.addEventListener('click', () => closePanel());
-		const backdrop = root.querySelector('.fahar-filter-backdrop');
-
-		if (backdrop) {
-			backdrop.addEventListener('click', () => closePanel());
-		}
-		disclosure.addEventListener('toggle', syncOpenState);
-
-		document.addEventListener('pointerdown', (event) => {
-			if (mobileQuery.matches && disclosure.open && event.target instanceof Node && !root.contains(event.target)) {
-				closePanel(false);
-			}
-		});
-
-		root.addEventListener('keydown', (event) => {
-			if (mobileQuery.matches && 'Escape' === event.key && disclosure.open) {
-				event.preventDefault();
-				closePanel();
-			}
-		});
-
-		panel.addEventListener('keydown', (event) => {
-			if (!mobileQuery.matches || 'Tab' !== event.key) {
-				return;
-			}
-
-			const focusableElements = getFocusableElements();
-
-			if (!focusableElements.length) {
-				event.preventDefault();
-				panel.focus();
-				return;
-			}
-
-			const firstElement = focusableElements[0];
-			const lastElement = focusableElements[focusableElements.length - 1];
-
-			if (event.shiftKey && document.activeElement === firstElement) {
-				event.preventDefault();
-				lastElement.focus();
-			} else if (!event.shiftKey && document.activeElement === lastElement) {
-				event.preventDefault();
-				firstElement.focus();
-			}
-		});
-
-		const configureViewport = () => {
-			const restoreTriggerFocus = disclosure.open && panel.contains(document.activeElement);
-
-			if (mobileQuery.matches) {
-				disclosure.open = false;
-				trigger.hidden = false;
-				closeButton.hidden = false;
-				panel.setAttribute('role', 'dialog');
-				panel.setAttribute('aria-modal', 'true');
-				panel.setAttribute('tabindex', '-1');
-			} else {
-				disclosure.open = true;
-				trigger.hidden = true;
-				closeButton.hidden = true;
-				panel.removeAttribute('role');
-				panel.removeAttribute('aria-modal');
-				panel.removeAttribute('tabindex');
-			}
-
-			syncOpenState();
-
-			if (restoreTriggerFocus && mobileQuery.matches) {
-				trigger.focus({ preventScroll: true });
-			}
-		};
-
-		if (typeof mobileQuery.addEventListener === 'function') {
-			mobileQuery.addEventListener('change', configureViewport);
-		} else if (typeof mobileQuery.addListener === 'function') {
-			mobileQuery.addListener(configureViewport);
+		if (!body.classList.contains('fahar-collapsing-header')) {
+			return;
 		}
 
-		configureViewport();
+		// A switchable site header waits off screen and is not the strip's concern.
+		const header = body.classList.contains('fahar-header-switchable')
+			? null
+			: document.querySelector('.fahar-header, .elementor-location-header');
+		const updateSidePanel = initializeSidePanel();
+		// Fractional scroll positions and rubber-band overscroll should still
+		// count as "the top"; anything past this is browsing.
+		const topThreshold = 8;
+
+		const update = () => {
+			const atTop = window.scrollY <= topThreshold;
+
+			body.classList.toggle('fahar-header-hidden', !atTop);
+
+			if (updateSidePanel) {
+				updateSidePanel();
+			}
+
+			let offset = 0;
+
+			if (atTop && header) {
+				const styles = window.getComputedStyle(header);
+				const stuck = header.querySelector('.elementor-sticky--active');
+
+				// Only a header that is actually pinned displaces the strip.
+				if (stuck || 'fixed' === styles.position || 'sticky' === styles.position) {
+					offset = header.getBoundingClientRect().height;
+				}
+			}
+
+			document.documentElement.style.setProperty('--fahar-header-offset', `${Math.round(offset)}px`);
+		};
+
+		// One layout read per frame at most; scroll fires far more often than that.
+		let frameId = 0;
+		const schedule = () => {
+			if (!frameId) {
+				frameId = window.requestAnimationFrame(() => {
+					frameId = 0;
+					update();
+				});
+			}
+		};
+
+		listen(window, 'scroll', schedule, { passive: true });
+		listen(window, 'resize', schedule, { passive: true });
+		update();
+	};
+
+	/**
+	 * Remember this Explore view — its category, other category and search —
+	 * as the place a case study's back button returns to. Case studies opened
+	 * from one another never overwrite it, so the way back always leads to the
+	 * listing the visitor started from. Per tab, like the history it stands in for.
+	 */
+	const rememberReturnPoint = () => {
+		if (!document.querySelector('[data-fahar-return-point]')) {
+			return;
+		}
+
+		try {
+			window.sessionStorage.setItem('fahar-portfolio-return', window.location.href);
+		} catch (error) {
+			// Storage can be unavailable (private mode, blocked site data); back then falls back to Explore.
+		}
 	};
 
 	const initialize = () => {
+		rememberReturnPoint();
+
+		// Images that failed before this script ran.
+		document.querySelectorAll('img').forEach((image) => {
+			if (image.complete && !image.naturalWidth && image.currentSrc) {
+				markImageFailed(image);
+			}
+		});
+
+		document.querySelectorAll(cardSelector).forEach(markCardLoaded);
 		document.querySelectorAll(gridSelector).forEach(initializeGrid);
-		document.querySelectorAll(filterRootSelector).forEach(initializeFilterSurface);
+		initializePageSkeleton();
 		document.querySelectorAll(searchRootSelector).forEach(initializeRealtimeSearch);
+		document.querySelectorAll('[data-fahar-carousel]').forEach(initializeCategoryCarousel);
+		initializeCollapsingHeader();
 
 		const explore = document.querySelector(exploreSelector);
 
@@ -781,6 +933,9 @@
 			initializeInfiniteFeed(explore);
 		}
 	};
+
+	// Runs on the first page, then again for each view the page shell swaps in (app-shell.js).
+	document.addEventListener('fahar:view', initialize);
 
 	if ('loading' === document.readyState) {
 		document.addEventListener('DOMContentLoaded', initialize, { once: true });

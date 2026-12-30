@@ -1,0 +1,292 @@
+/**
+ * Liquid glass: the theme's one material, modelled on iOS 26.
+ *
+ * Usage: add `fahar-lg` to any element (a button, a bar, a card, a panel, the
+ * header, a dialog). The element's own rules give it shape (size, padding,
+ * border-radius); this file gives it the material. Back to front:
+ *
+ *   1. lens  backdrop-filter: a light blur, saturation and a lift in
+ *            brightness, then refraction (Chromium, liquid-glass.js): a
+ *            convex dome through Snell's law at n = 1.5, a specular rim lit
+ *            from the top start, and a faint chromatic fringe on small glass
+ *   2. tint  a thin smoky fill, a little clearer toward the bottom
+ *   3. rim   ::before, a hairline specular edge: brightest where the light
+ *            enters (top start), fainter where it leaves (bottom end)
+ *   4. glow  ::after, light that blooms from the touch point on press
+ *
+ * Links and buttons (and anything with `fahar-lg--interactive`) respond like
+ * iOS glass controls: they brighten on hover and swell a little with a
+ * springy bounce while pressed.
+ *
+ * Variants:
+ *   fahar-lg--clear        most transparent; for small controls over media
+ *   fahar-lg--thick        legibility first; menus, dialogs, dropdowns
+ *   fahar-lg--flat         no drop shadow; for glass that sits on a surface
+ *   fahar-lg--static       no hover or press response
+ *   fahar-lg--no-refract   no edge refraction; for glass repeated many times
+ *   fahar-lg--textured     a fine grain over the tint, so large glass is not flat
+ *   fahar-lg--scroll       for glass that scrolls its own content (a drawer, a
+ *                          results list): drops the rim and glow layers, which
+ *                          would otherwise scroll along with the content
+ *   fahar-lg--spotlight    a soft gold light that follows the pointer across it
+ *                          (liquid-glass.js; `data-fahar-spotlight-host` on an
+ *                          ancestor lets glass that ignores the pointer follow it)
+ *
+ * Knobs: any --fahar-lg-* token can be overridden on the element or an
+ * ancestor, at any specificity, because the rules below only read them.
+ *
+ * The class is tripled on purpose: the Elementor kit styles bare `button`
+ * hover states at (0,2,1), which would otherwise paint the glass gold.
+ *
+ * Nesting: an element with a backdrop filter becomes the backdrop of the
+ * glass inside it, so glass on glass only sees its parent. Put the frost of a
+ * container on a pseudo-element layer instead when its children are glass.
+ */
+
+@property --fahar-lg-sheen {
+	syntax: "<color>";
+	inherits: true;
+	initial-value: transparent;
+}
+
+:root {
+	--fahar-lg-blur: 6px;
+	--fahar-lg-blur-clear: 3px;
+	--fahar-lg-blur-thick: 28px;
+	--fahar-lg-saturate: 190%;
+	--fahar-lg-brightness: 1.1;
+	/* Dark-site glass: a smoky base so the lens reads on black as well as on photos. */
+	--fahar-lg-tint: rgb(34 36 41 / 34%);
+	/* Clear glass carries its own dimming layer, as Apple's does, so glyphs hold over bright media. */
+	--fahar-lg-tint-clear: rgb(12 12 16 / 24%);
+	--fahar-lg-tint-thick: rgb(26 28 32 / 72%);
+	/* Bars that carry small labels (the tab bar): denser, so the labels hold on bright photos. */
+	--fahar-lg-tint-bar: rgb(24 26 30 / 58%);
+	--fahar-lg-sheen: rgb(255 255 255 / 7%);
+	--fahar-lg-sheen-hover: rgb(255 255 255 / 12%);
+	--fahar-lg-sheen-press: rgb(255 255 255 / 16%);
+	--fahar-lg-rim: rgb(255 255 255 / 70%);
+	--fahar-lg-rim-mid: rgb(255 255 255 / 14%);
+	--fahar-lg-rim-low: rgb(255 255 255 / 34%);
+	--fahar-lg-edge: rgb(255 255 255 / 10%);
+	--fahar-lg-inner-top: rgb(255 255 255 / 20%);
+	--fahar-lg-inner-bottom: rgb(255 255 255 / 8%);
+	--fahar-lg-inner-shade: rgb(0 0 0 / 22%);
+	--fahar-lg-glow: rgb(255 255 255 / 26%);
+	/*
+	 * Shadows in three layers, as physical glass casts them: a tight contact
+	 * shadow that seats it, a soft key shadow, and a wide ambient one.
+	 * Thicker (larger) glass casts deeper ones.
+	 */
+	--fahar-lg-shadow: 0 0.5px 1px rgb(0 0 0 / 30%), 0 4px 12px -2px rgb(0 0 0 / 22%), 0 16px 40px -10px rgb(0 0 0 / 40%);
+	--fahar-lg-shadow-thick: 0 1px 2px rgb(0 0 0 / 32%), 0 10px 24px -4px rgb(0 0 0 / 30%), 0 30px 70px -16px rgb(0 0 0 / 55%);
+	--fahar-lg-fallback: rgb(30 32 36 / 94%);
+	--fahar-lg-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+	--fahar-lg-spot: rgb(214 168 75 / 14%);
+	--fahar-lg-spot-size: 22rem;
+	--fahar-lg-press-scale: 1.06;
+	--fahar-lg-motion: 420ms;
+	--fahar-lg-motion-fast: 160ms;
+	/* An underdamped spring: overshoots once, then settles. */
+	--fahar-lg-ease: cubic-bezier(0.3, 1.45, 0.45, 1);
+	--fahar-lg-ease-out: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Zero specificity: a control that is already absolutely placed keeps its own position. */
+:where(.fahar-lg) {
+	position: relative;
+}
+
+.fahar-lg.fahar-lg.fahar-lg {
+	isolation: isolate;
+	border: 0;
+	background:
+		linear-gradient(180deg, var(--fahar-lg-sheen), transparent 60%),
+		var(--fahar-lg-tint);
+	-webkit-backdrop-filter: blur(var(--fahar-lg-blur)) saturate(var(--fahar-lg-saturate)) brightness(var(--fahar-lg-brightness));
+	/*
+	 * --fahar-lg-refraction is a url() set per element by liquid-glass.js, only
+	 * where it renders. It runs after the blur, so the rim bends a soft image
+	 * and the bend stays crisp, as it does on iOS.
+	 */
+	backdrop-filter: blur(var(--fahar-lg-blur)) saturate(var(--fahar-lg-saturate)) brightness(var(--fahar-lg-brightness)) var(--fahar-lg-refraction,);
+	box-shadow:
+		inset 0 0 0 1px var(--fahar-lg-edge),
+		inset 0 1px 1px -0.5px var(--fahar-lg-inner-top),
+		inset 0 -1px 1px -0.5px var(--fahar-lg-inner-shade),
+		inset 0 -10px 20px -14px var(--fahar-lg-inner-bottom),
+		var(--fahar-lg-shadow);
+	color: var(--fahar-color-text);
+	transition:
+		--fahar-lg-sheen var(--fahar-lg-motion-fast) var(--fahar-lg-ease-out),
+		scale var(--fahar-lg-motion) var(--fahar-lg-ease);
+}
+
+.fahar-lg.fahar-lg.fahar-lg::before,
+.fahar-lg.fahar-lg.fahar-lg::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	border-radius: inherit;
+	pointer-events: none;
+}
+
+/*
+ * The specular rim: a 1px ring cut from the light. It is brightest where the
+ * light enters (top start), keeps a hairline along the sides so the shape
+ * never dissolves, and answers with a softer gleam at the bottom end.
+ */
+.fahar-lg.fahar-lg.fahar-lg::before {
+	padding: 1px;
+	background:
+		linear-gradient(
+			135deg,
+			var(--fahar-lg-rim) 0%,
+			var(--fahar-lg-rim-mid) 22%,
+			var(--fahar-lg-rim-mid) 30%,
+			transparent 45%,
+			transparent 60%,
+			var(--fahar-lg-rim-mid) 78%,
+			var(--fahar-lg-rim-low) 100%
+		);
+	transition: opacity var(--fahar-lg-motion) var(--fahar-lg-ease-out);
+	-webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+	-webkit-mask-composite: xor;
+	mask-composite: exclude;
+}
+
+/* Light from the finger: liquid-glass.js sets the touch point. */
+.fahar-lg.fahar-lg.fahar-lg::after {
+	background: radial-gradient(
+		circle at var(--fahar-lg-x, 50%) var(--fahar-lg-y, 50%),
+		var(--fahar-lg-glow),
+		transparent 65%
+	);
+	opacity: 0;
+	transition: opacity var(--fahar-lg-motion) var(--fahar-lg-ease-out);
+}
+
+/* Interaction */
+@media (hover: hover) {
+	:is(a, button, .fahar-lg--interactive).fahar-lg.fahar-lg.fahar-lg:not(.fahar-lg--static, :disabled, [aria-disabled="true"]):hover {
+		--fahar-lg-sheen: var(--fahar-lg-sheen-hover);
+
+		background:
+			linear-gradient(180deg, var(--fahar-lg-sheen), transparent 60%),
+			var(--fahar-lg-tint);
+		color: var(--fahar-color-text);
+	}
+}
+
+:is(a, button, .fahar-lg--interactive).fahar-lg.fahar-lg.fahar-lg:not(.fahar-lg--static, :disabled, [aria-disabled="true"]):active {
+	--fahar-lg-sheen: var(--fahar-lg-sheen-press);
+
+	background:
+		linear-gradient(180deg, var(--fahar-lg-sheen), transparent 60%),
+		var(--fahar-lg-tint);
+	scale: var(--fahar-lg-press-scale);
+	transition:
+		--fahar-lg-sheen var(--fahar-lg-motion-fast) var(--fahar-lg-ease-out),
+		scale var(--fahar-lg-motion-fast) var(--fahar-lg-ease-out);
+}
+
+:is(a, button, .fahar-lg--interactive).fahar-lg.fahar-lg.fahar-lg:not(.fahar-lg--static, :disabled, [aria-disabled="true"]):active::after {
+	opacity: 1;
+	transition-duration: var(--fahar-lg-motion-fast);
+}
+
+.fahar-lg.fahar-lg.fahar-lg:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+
+/* Where the filter draws its own specular rim (liquid-glass.js), the CSS rim steps back. */
+.fahar-lg--refracting.fahar-lg.fahar-lg.fahar-lg::before {
+	opacity: 0.55;
+}
+
+/* Variants */
+.fahar-lg--textured.fahar-lg.fahar-lg.fahar-lg {
+	background:
+		var(--fahar-lg-noise) 0 0 / 10rem 10rem,
+		linear-gradient(180deg, var(--fahar-lg-sheen), transparent 60%),
+		var(--fahar-lg-tint);
+}
+
+/* Positioned layers scroll with a scroll container's content, so scrolling glass keeps only its edge. */
+.fahar-lg--scroll.fahar-lg.fahar-lg.fahar-lg::before,
+.fahar-lg--scroll.fahar-lg.fahar-lg.fahar-lg::after {
+	content: none;
+}
+
+/* The spotlight reuses the glow layer: a wide, soft light where the pointer is. */
+.fahar-lg--spotlight.fahar-lg.fahar-lg.fahar-lg::after {
+	background: radial-gradient(
+		var(--fahar-lg-spot-size) circle at var(--fahar-lg-x, 50%) var(--fahar-lg-y, 0%),
+		var(--fahar-lg-spot),
+		transparent 70%
+	);
+	transition: opacity var(--fahar-lg-motion) var(--fahar-lg-ease-out);
+}
+
+.fahar-lg--spotlight.fahar-lg--lit.fahar-lg.fahar-lg.fahar-lg::after {
+	opacity: 1;
+}
+
+
+.fahar-lg--clear {
+	--fahar-lg-blur: var(--fahar-lg-blur-clear);
+	--fahar-lg-tint: var(--fahar-lg-tint-clear);
+	--fahar-lg-saturate: 150%;
+	--fahar-lg-brightness: 0.96;
+}
+
+/* Thick glass: menus, sheets, dialogs. Denser, and it sits higher, so it casts a deeper shadow. */
+.fahar-lg--thick {
+	--fahar-lg-blur: var(--fahar-lg-blur-thick);
+	--fahar-lg-tint: var(--fahar-lg-tint-thick);
+	--fahar-lg-saturate: 160%;
+	--fahar-lg-brightness: 1;
+	--fahar-lg-shadow: var(--fahar-lg-shadow-thick);
+}
+
+.fahar-lg.fahar-lg.fahar-lg.fahar-lg--flat {
+	box-shadow:
+		inset 0 0 0 1px var(--fahar-lg-edge),
+		inset 0 1px 1px -0.5px var(--fahar-lg-inner-top),
+		inset 0 -1px 1px -0.5px var(--fahar-lg-inner-shade),
+		inset 0 -10px 20px -14px var(--fahar-lg-inner-bottom);
+}
+
+/* Fallbacks */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+	.fahar-lg.fahar-lg.fahar-lg {
+		background: var(--fahar-lg-fallback);
+	}
+}
+
+@media (prefers-reduced-transparency: reduce) {
+	.fahar-lg.fahar-lg.fahar-lg {
+		-webkit-backdrop-filter: none;
+		backdrop-filter: none;
+		background: var(--fahar-lg-fallback);
+	}
+}
+
+@media (prefers-contrast: more) {
+	.fahar-lg {
+		--fahar-lg-tint: var(--fahar-lg-fallback);
+		--fahar-lg-edge: var(--fahar-lg-rim-low);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.fahar-lg.fahar-lg.fahar-lg {
+		transition: none;
+	}
+
+	:is(a, button, .fahar-lg--interactive).fahar-lg.fahar-lg.fahar-lg:active {
+		scale: 1;
+	}
+}
